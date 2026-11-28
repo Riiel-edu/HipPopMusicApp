@@ -73,6 +73,7 @@ import com.example.csc490seniorproject.moderation.ReportCase
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import coil.compose.AsyncImage
 import com.example.csc490seniorproject.moderation.Appeals
 import com.example.csc490seniorproject.moderation.SuspendedUsersButton
 
@@ -86,6 +87,8 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
     val friendActivity by viewModel.friendActivity.collectAsState()
     val error by viewModel.error.collectAsState()
     val loading by viewModel.loading.collectAsState()
+    val topSongPictures by viewModel.topSongPictures.collectAsState()
+    val friendSongPictures by viewModel.friendSongPictures.collectAsState()
 
     val isModerator by viewModel.isModerator.collectAsState()
     val pendingReports by viewModel.pendingReports.collectAsState()
@@ -716,16 +719,29 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
                                                     shape = RoundedCornerShape(10.dp),
                                                     border = BorderStroke(2.dp, Color.Black)
                                                 ) {
-                                                    Image(
-                                                        painter = painterResource(
-                                                            id = R.drawable.default_pfp
-                                                        ),
-                                                        contentScale = ContentScale.Crop,
-                                                        contentDescription = null,
-                                                        modifier = Modifier
-                                                            .size(90.dp)
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                    )
+                                                    val profilePicture = topSongPictures[song.id]
+
+                                                    if (profilePicture.isNullOrBlank()) {
+                                                        Image(
+                                                            painter = painterResource(id = R.drawable.default_pfp),
+                                                            contentDescription = "Default profile picture",
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier
+                                                                .size(90.dp)
+                                                                .clip(RoundedCornerShape(8.dp))
+                                                        )
+                                                    } else {
+                                                        AsyncImage(
+                                                            model = profilePicture,
+                                                            contentDescription = "Profile picture",
+                                                            contentScale = ContentScale.Crop,
+                                                            fallback = painterResource(R.drawable.default_pfp),
+                                                            error = painterResource(R.drawable.default_pfp),
+                                                            modifier = Modifier
+                                                                .size(90.dp)
+                                                                .clip(RoundedCornerShape(8.dp))
+                                                        )
+                                                    }
                                                 }
 
                                                 Column(
@@ -946,16 +962,29 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
                                                     shape = RoundedCornerShape(10.dp),
                                                     border = BorderStroke(2.dp, Color.Black)
                                                 ) {
-                                                    Image(
-                                                        painter = painterResource(
-                                                            id = R.drawable.default_pfp
-                                                        ),
-                                                        contentScale = ContentScale.Crop,
-                                                        contentDescription = null,
-                                                        modifier = Modifier
-                                                            .size(90.dp)
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                    )
+                                                    val profilePicture = friendSongPictures[activity.song.id]
+
+                                                    if (profilePicture.isNullOrBlank()) {
+                                                        Image(
+                                                            painter = painterResource(id = R.drawable.default_pfp),
+                                                            contentDescription = "Default profile picture",
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier
+                                                                .size(90.dp)
+                                                                .clip(RoundedCornerShape(8.dp))
+                                                        )
+                                                    } else {
+                                                        AsyncImage(
+                                                            model = profilePicture,
+                                                            contentDescription = "Friend profile picture",
+                                                            contentScale = ContentScale.Crop,
+                                                            fallback = painterResource(R.drawable.default_pfp),
+                                                            error = painterResource(R.drawable.default_pfp),
+                                                            modifier = Modifier
+                                                                .size(90.dp)
+                                                                .clip(RoundedCornerShape(8.dp))
+                                                        )
+                                                    }
                                                 }
 
                                                 Column(

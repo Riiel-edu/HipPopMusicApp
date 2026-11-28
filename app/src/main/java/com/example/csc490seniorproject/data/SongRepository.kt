@@ -3,6 +3,7 @@ package com.example.csc490seniorproject.data
 import com.example.csc490seniorproject.objects.Beatmap
 import com.example.csc490seniorproject.objects.Song
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
@@ -46,9 +47,34 @@ object SongRepository {
 
     // Deletes the song and its beatmap atomically (no query needed now)
     suspend fun deleteSong(songId: String) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+            ?: throw Exception("Not signed in")
+
+        val songRef = songs.document(songId)
+        val beatmapRef = beatmaps.document(songId)
+
+        val songSnapshot = songRef.get().await()
+
+        require(songSnapshot.exists()) {
+            "Song does not exist"
+        }
+
+        require(songSnapshot.getString("ownerId") == uid) {
+            "You do not own this song"
+        }
+
+        val beatmapSnapshot = beatmapRef.get().await()
+
         db.runBatch { batch ->
-            batch.delete(beatmaps.document(songId))
-            batch.delete(songs.document(songId))
+            if (beatmapSnapshot.exists()) {
+                require(beatmapSnapshot.getString("ownerId") == uid) {
+                    "You do not own this beatmap"
+                }
+
+                batch.delete(beatmapRef)
+            }
+
+            batch.delete(songRef)
         }.await()
     }
 

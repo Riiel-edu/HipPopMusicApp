@@ -402,14 +402,37 @@ private fun NoteGrid(
                 val y = rowIndex * cellHeightPx
                 drawLine(Color(0xFFEDEDED), Offset(0f, y), Offset(gridWidth.toPx(), y))
             }
+
+            val quarterSteps = (stepsPerBar / 4).coerceAtLeast(1)
+
             for (step in 0..totalSteps) {
                 val x = step * cellWidthPx
+
                 val isBarLine = step % stepsPerBar == 0
+                val isHalfLine = step % (quarterSteps * 2) == 0
+                val isQuarterLine = step % quarterSteps == 0
+                val isTwoStepLine = step % 2 == 0
+
+                val lineColor = when {
+                    isBarLine -> Color(0xFF5D36EB).copy(alpha = 1f)
+                    isHalfLine -> Color(0xFF9B85DD).copy(alpha = 0.85f)
+                    isQuarterLine -> Color(0xFFBFB1FA).copy(alpha = 0.7f)
+                    isTwoStepLine -> Color(0xFFD2C9EB).copy(alpha = 0.55f)
+                    else -> Color(0xFFEDEDED).copy(alpha = 0.35f)
+                }
+
+                val lineWidth = when {
+                    isBarLine -> 2.5f
+                    isHalfLine -> 2f
+                    isQuarterLine -> 1.5f
+                    else -> 1f
+                }
+
                 drawLine(
-                    color = if (isBarLine) Color(0xFFbfb1fa) else Color(0xFFEDEDED),
+                    color = lineColor,
                     start = Offset(x, 0f),
                     end = Offset(x, gridHeight.toPx()),
-                    strokeWidth = if (isBarLine) 2f else 1f
+                    strokeWidth = lineWidth
                 )
             }
 

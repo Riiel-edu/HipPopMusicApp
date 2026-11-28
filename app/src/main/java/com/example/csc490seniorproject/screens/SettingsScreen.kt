@@ -103,55 +103,6 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsCard("Audio", CardPurple, Purple) {
-                SettingsSwitch(
-                    title = "Music",
-                    description = "Play music while using the app",
-                    checked = musicOn,
-                    onCheckedChange = { musicOn = it }
-                )
-                HorizontalDivider()
-
-                SettingsSwitch(
-                    title = "Sound effects",
-                    description = "Play sounds when you interact with the app",
-                    checked = soundEffectsOn,
-                    onCheckedChange = { soundEffectsOn = it }
-                )
-                HorizontalDivider()
-
-                SettingsChoice("Audio quality", audioQuality) {
-                    openDialog = "Audio quality"
-                }
-                HorizontalDivider()
-
-                SettingsChoice("Equalizer", equalizer) {
-                    openDialog = "Equalizer"
-                }
-                HorizontalDivider()
-
-                SettingsSwitch(
-                    title = "Sound Check",
-                    description = "Keep songs at a more consistent volume",
-                    checked = soundCheckOn,
-                    onCheckedChange = { soundCheckOn = it }
-                )
-                HorizontalDivider()
-
-                SettingsChoice("Song transitions", transitions) {
-                    openDialog = "Song transitions"
-                }
-            }
-
-            SettingsCard("Downloads", CardPurple, Purple) {
-                SettingsSwitch(
-                    title = "Download over mobile data",
-                    description = "Allow downloads without Wi-Fi",
-                    checked = mobileDownloadsOn,
-                    onCheckedChange = { mobileDownloadsOn = it }
-                )
-            }
-
             SettingsCard("Privacy", CardPurple, Purple) {
                 SettingsAccountPrivacy()
 

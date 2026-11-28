@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.csc490seniorproject.R
 import com.example.csc490seniorproject.data.SongRepository
@@ -386,6 +387,7 @@ fun SearchScreen(
                         purple = purple,
                         cardPurple = cardPurple,
                         fredoka = fredoka,
+                        getUserPfp = viewModel::getUserPfp,
                         onAddFriend = {
                             val myUid = FirebaseAuth.getInstance().currentUser?.uid
                             if (myUid != null) {
@@ -536,7 +538,9 @@ fun SearchScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            "Description",
+                                            text = song.description
+                                                .takeIf { it.isNotBlank() }
+                                                ?: "No description provided.",
                                             fontFamily = fredoka,
                                             fontSize = 13.sp,
                                             color = Color(0xFF444444),
@@ -629,6 +633,7 @@ private fun UserResultCard(
     purple: Color,
     cardPurple: Color,
     fredoka: FontFamily,
+    getUserPfp: (String, (String) -> Unit) -> Unit,
     onAddFriend: () -> Unit,
     onDetails: () -> Unit
 ) {
@@ -649,10 +654,22 @@ private fun UserResultCard(
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(2.dp, Color.Black)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.default_pfp),
+                var userPfp by remember(user.uid) {
+                    mutableStateOf("")
+                }
+
+                LaunchedEffect(user.uid) {
+                    getUserPfp(user.uid) { url ->
+                        userPfp = url
+                    }
+                }
+
+                coil.compose.AsyncImage(
+                    model = userPfp.ifBlank {
+                        R.drawable.default_pfp
+                    },
+                    contentDescription = "User profile picture",
                     contentScale = ContentScale.Crop,
-                    contentDescription = null,
                     modifier = Modifier
                         .size(90.dp)
                         .clip(RoundedCornerShape(8.dp))

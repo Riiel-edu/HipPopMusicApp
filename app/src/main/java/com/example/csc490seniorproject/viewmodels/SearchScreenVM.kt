@@ -19,7 +19,11 @@ import com.google.firebase.storage.FirebaseStorage
 
 class SearchScreenVM(application: Application) : AndroidViewModel(application) {
     val songsList = mutableStateListOf<Song>()
-     var myAgeGroup = "adult"
+
+    var myAgeGroup by mutableStateOf<String?>(null)
+
+    private val ownerAgeGroups = mutableMapOf<String, String>()
+    private val ageGroupChecksInFlight = mutableSetOf<String>()
     val userResults = mutableStateListOf<User>()
 
 
@@ -72,7 +76,10 @@ class SearchScreenVM(application: Application) : AndroidViewModel(application) {
         friendSongsListener = null
         blockedUsersListener = null
         friendsListener = null
+        myAgeGroup = null
 
+        ownerAgeGroups.clear()
+        ageGroupChecksInFlight.clear()
         publicSongs.clear()
         ownSongs.clear()
         sharedSongs.clear()
@@ -91,9 +98,6 @@ class SearchScreenVM(application: Application) : AndroidViewModel(application) {
             songsError = "Please log in to see songs."
             return@AuthStateListener
         }
-        db.collection("usernames").document(uid).get().addOnSuccessListener {
-            if (generation == songsGeneration) myAgeGroup = it.getString("ageGroup") ?: ""
-        }
 
         blockedUsersListener = db.collection("users").document(uid)
             .collection("blockedUsers")
@@ -107,11 +111,76 @@ class SearchScreenVM(application: Application) : AndroidViewModel(application) {
 
         fun mergeAndPublish() {
             if (generation != songsGeneration) return
-            val merged = (publicSongs.values + ownSongs.values + sharedSongs.values + friendSongs.values)
-                .distinctBy { it.id }
-                .sortedBy { it.name.lowercase() }
+
+            val myGroup = myAgeGroup ?: return
+
+            val allSongs = (
+                    publicSongs.values +
+                            ownSongs.values +
+                            sharedSongs.values +
+                            friendSongs.values
+                    ).distinctBy { it.id }
+
+            val ownerIds = allSongs
+                .mapNotNull { it.ownerId.takeIf { id -> id.isNotBlank() } }
+                .distinct()
+
+            ownerIds.forEach { ownerId ->
+                if (
+                    ownerId !in ownerAgeGroups &&
+                    ownerId !in ageGroupChecksInFlight
+                ) {
+                    ageGroupChecksInFlight.add(ownerId)
+
+                    db.collection("users")
+                        .document(ownerId)
+                        .get()
+                        .addOnSuccessListener { document ->
+                            if (generation != songsGeneration) return@addOnSuccessListener
+
+                            val ageGroup = document.getString("ageGroup")
+
+                            if (ageGroup != null) {
+                                ownerAgeGroups[ownerId] = ageGroup
+                            }
+
+                            ageGroupChecksInFlight.remove(ownerId)
+                            mergeAndPublish()
+                        }
+                        .addOnFailureListener {
+                            if (generation != songsGeneration) return@addOnFailureListener
+
+                            ageGroupChecksInFlight.remove(ownerId)
+                        }
+                }
+            }
+
+            db.collection("users")
+                .document(uid)
+                .get()
+                .addOnSuccessListener { document ->
+                    if (generation != songsGeneration) return@addOnSuccessListener
+
+                    myAgeGroup = document.getString("ageGroup")
+                    mergeAndPublish()
+                }
+                .addOnFailureListener { error ->
+                    if (generation != songsGeneration) return@addOnFailureListener
+
+                    songsError = "Unable to verify your age group."
+                }
+
+            val filteredSongs = allSongs.filter { song ->
+                val ownerId = song.ownerId
+
+                ownerId.isNotBlank() &&
+                        ownerAgeGroups[ownerId] == myGroup
+            }
+
             songsList.clear()
-            songsList.addAll(merged)
+            songsList.addAll(
+                filteredSongs.sortedBy { it.name.lowercase() }
+            )
         }
 
         fun attach(query: Query, target: MutableMap<String, Song>): ListenerRegistration {
@@ -199,7 +268,7 @@ class SearchScreenVM(application: Application) : AndroidViewModel(application) {
         userResults.clear()
         if (lowerQuery.isEmpty() || myUid == null) return
 
-        val myGroup = "adult"   // hardcoded for testing
+        val myGroup = myAgeGroup ?: return
 
         db.collection("usernames")
             .orderBy(FieldPath.documentId())
@@ -345,6 +414,21 @@ class SearchScreenVM(application: Application) : AndroidViewModel(application) {
             }
             .addOnFailureListener {
                 println("SONG: Failed to load song pfp: ${it.message}")
+                onResult("")
+            }
+    }
+
+    fun getUserPfp(uid: String, onResult: (String) -> Unit) {
+        FirebaseStorage.getInstance(
+            "gs://senior-project-13e67.firebasestorage.app"
+        ).reference
+            .child("profilePictures/$uid.jpg")
+            .downloadUrl
+            .addOnSuccessListener {
+                onResult(it.toString())
+            }
+            .addOnFailureListener {
+                println("PROFILE: Failed to load user pfp: ${it.message}")
                 onResult("")
             }
     }

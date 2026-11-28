@@ -43,11 +43,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.csc490seniorproject.R
 import com.example.csc490seniorproject.data.CollaborationRepository
 import com.example.csc490seniorproject.data.SongRepository
 import com.example.csc490seniorproject.objects.Song
 import com.example.csc490seniorproject.viewmodels.CollaborationViewModel
+import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -62,7 +64,8 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
 
     data class MessengerPerson(
         val uid: String,
-        val username: String
+        val username: String,
+        val profilePictureUrl: String = ""
     )
 
     data class MessengerMessage(
@@ -201,6 +204,54 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
         }
 
         val listState = rememberLazyListState()
+
+        fun loadPersonProfile(
+            peerId: String,
+            isActive: () -> Boolean
+        ) {
+            db.collection("users")
+                .document(peerId)
+                .get()
+                .addOnSuccessListener { document ->
+                    if (!isActive()) return@addOnSuccessListener
+
+                    val username = document.getString("username")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Unknown user"
+
+                    FirebaseStorage.getInstance(
+                        "gs://senior-project-13e67.firebasestorage.app"
+                    )
+                        .reference
+                        .child("profilePictures/$peerId.jpg")
+                        .downloadUrl
+                        .addOnSuccessListener { uri ->
+                            if (isActive()) {
+                                people[peerId] = MessengerPerson(
+                                    uid = peerId,
+                                    username = username,
+                                    profilePictureUrl = uri.toString()
+                                )
+                            }
+                        }
+                        .addOnFailureListener {
+                            if (isActive()) {
+                                people[peerId] = MessengerPerson(
+                                    uid = peerId,
+                                    username = username
+                                )
+                            }
+                        }
+                }
+                .addOnFailureListener {
+                    if (isActive()) {
+                        people[peerId] = MessengerPerson(
+                            uid = peerId,
+                            username = "Unknown user"
+                        )
+                    }
+                }
+        }
 
         fun navigateToMultiplayerGame(
             songId: String,
@@ -929,23 +980,7 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
             var active = true
 
             peerIds.filter { it !in people }.forEach { peerId ->
-                db.collection("users")
-                    .document(peerId)
-                    .get()
-                    .addOnSuccessListener { document ->
-                        if (active) {
-                            people[peerId] = MessengerPerson(
-                                uid = peerId,
-                                username = document.getString("username") ?: "Unknown user"
-                            )
-                        }
-                    }
-                    .addOnFailureListener {
-                        if (active) {
-                            error = it.localizedMessage
-                                ?: "Couldn't load a chat profile."
-                        }
-                    }
+                loadPersonProfile(peerId) { active }
             }
 
             onDispose {
@@ -1174,7 +1209,8 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
                                             ChatAvatar(
-                                                person?.username ?: "?"
+                                                username = person?.username ?: "?",
+                                                profilePictureUrl = person?.profilePictureUrl.orEmpty()
                                             )
 
                                             Column(Modifier.weight(1f)) {
@@ -1307,7 +1343,8 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         ChatAvatar(
-                                            person?.username ?: "?"
+                                            username = person?.username ?: "?",
+                                            profilePictureUrl = person?.profilePictureUrl.orEmpty()
                                         )
 
                                         Text(
@@ -1358,6 +1395,8 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val person = selectedUid?.let { people[it] }
+
                         IconButton(
                             enabled = !sending && !deleting,
                             onClick = {
@@ -1372,7 +1411,10 @@ fun ChatBox(modifier: Modifier, navController: NavController) {
                             )
                         }
 
-                        ChatAvatar(selectedName)
+                        ChatAvatar(
+                            username = person?.username ?: "?",
+                            profilePictureUrl = person?.profilePictureUrl.orEmpty()
+                        )
 
                         Text(
                             text = selectedName,
@@ -1743,19 +1785,34 @@ private fun GameInviteCard(
 }
 
 @Composable
-private fun ChatAvatar(username: String) {
+private fun ChatAvatar(username: String, profilePictureUrl: String = "") {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .background(
-                color = Color(0xFFE8DFFF),
-                shape = CircleShape
-            ),
+            .clip(CircleShape)
+            .background(Color(0xFFE8DFFF)),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = username.take(2).uppercase(Locale.ROOT),
-            fontWeight = FontWeight.Bold
-        )
+        if (profilePictureUrl.isNotBlank()) {
+            AsyncImage(
+                model = profilePictureUrl,
+                contentDescription = "$username profile picture",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape),
+                error = painterResource(R.drawable.default_pfp),
+                fallback = painterResource(R.drawable.default_pfp)
+            )
+        } else {
+            Image(
+                painter = painterResource(R.drawable.default_pfp),
+                contentDescription = "$username profile picture",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+            )
+        }
     }
 }

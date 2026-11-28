@@ -114,6 +114,26 @@ class SongScreenVM(application: Application) : AndroidViewModel(application) {
             }
     }
 
+    fun getUserPfp(uid: String, onResult: (String) -> Unit) {
+        if (uid.isBlank()) {
+            onResult("")
+            return
+        }
+
+        FirebaseStorage.getInstance(
+            "gs://senior-project-13e67.firebasestorage.app"
+        ).reference
+            .child("profilePictures/$uid.jpg")
+            .downloadUrl
+            .addOnSuccessListener {
+                onResult(it.toString())
+            }
+            .addOnFailureListener {
+                println("PROFILE: Failed to load user pfp: ${it.message}")
+                onResult("")
+            }
+    }
+    
     fun deleteSong(
         songId: String,
         onSuccess: () -> Unit,
