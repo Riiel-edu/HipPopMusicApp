@@ -87,6 +87,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.csc490seniorproject.data.SongRepository
@@ -157,20 +158,19 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
 
     LaunchedEffect(username, currentUid) {
         viewModel.loadProfile(username, currentUid)
+    }
 
-        val uid = if (profileID == profileUid) profileID else currentUid
+    LaunchedEffect(profileUid) {
+        val uid = profileUid ?: return@LaunchedEffect
 
-        uid?.let { profileUid ->
-            viewModel.getProfileDetails(profileUid) {
-                aboutMe = viewModel.aboutMe
-                editableUsername = viewModel.profileUsername
-                profilePictureUri =
-                    if (viewModel.profilePictureUrl.isNotBlank()) {
-                        Uri.parse(viewModel.profilePictureUrl)
-                    } else {
-                        null
-                    }
-            }
+        viewModel.getProfileDetails(uid) {
+            aboutMe = viewModel.aboutMe
+            editableUsername = viewModel.profileUsername
+
+            profilePictureUri =
+                viewModel.profilePictureUrl
+                    .takeIf { it.isNotBlank() }
+                    ?.let { Uri.parse(it) }
         }
     }
 
@@ -456,9 +456,7 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
                                 .align(Alignment.BottomEnd)
                                 .size(36.dp)
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = "Edit profile picture",
@@ -688,8 +686,6 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
                                 if (isEditing) {
                                     viewModel.profileUsername = editableUsername
                                     viewModel.aboutMe = aboutMe
-                                    viewModel.profilePictureUrl =
-                                        profilePictureUri?.toString() ?: ""
 
                                     profileUid?.let { uid ->
                                         viewModel.updateProfileDetails(uid)
@@ -707,26 +703,10 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
                                             .addOnSuccessListener {
                                                 println("Music tags saved successfully")
                                             }
-                                            .addOnFailureListener { exception ->
-                                                println(
-                                                    "Failed to save music tags: ${exception.message}"
-                                                )
+                                            .addOnFailureListener {
+                                                println("Failed to save music tags: ${it.message}")
                                             }
                                     }
-                                } else {
-                                    profileUid?.let { uid ->
-                                        viewModel.getProfileDetails(uid){
-                                            aboutMe = viewModel.aboutMe
-                                            editableUsername = viewModel.profileUsername
-                                            profilePictureUri = if (viewModel.profilePictureUrl.isNotBlank()) {
-                                                Uri.parse(viewModel.profilePictureUrl)
-                                            } else {
-                                                null
-                                            }
-                                        }
-
-                                    }
-
                                 }
                                 isEditing = !isEditing
                             },
@@ -734,7 +714,10 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
                                 containerColor = ProfilePurple
                             )
                         ) {
-                            Text("✎ Edit Profile", fontFamily = fredoka)
+                            Text(
+                                if (isEditing) "Save Profile" else "✎ Edit Profile",
+                                fontFamily = fredoka
+                            )
                         }
                     } else if (
                         currentUid != null && profileUid != null
@@ -1189,11 +1172,48 @@ private fun ProfileSongCard(
         mutableStateOf("")
     }
 
+    var liveRating by remember(song.id) {
+        mutableStateOf(0.0)
+    }
+
+    var ratingCount by remember(song.id) {
+        mutableIntStateOf(0)
+    }
+
     LaunchedEffect(song.id) {
         viewModel.getSongPfp(song.id) { url ->
             songPfp = url
         }
     }
+
+    DisposableEffect(song.id) {
+        val listener = FirebaseFirestore.getInstance()
+            .collection("songs")
+            .document(song.id)
+            .collection("ratings")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    val ratings = snapshot.documents.mapNotNull { doc ->
+                        (doc.get("rating") as? Number)
+                            ?.toInt()
+                            ?.takeIf { it in 1..5 }
+                    }
+
+                    ratingCount = ratings.size
+
+                    liveRating = if (ratings.isNotEmpty()) {
+                        ratings.average()
+                    } else {
+                        0.0
+                    }
+                }
+            }
+
+        onDispose {
+            listener.remove()
+        }
+    }
+
     val scope = rememberCoroutineScope()
 
     Surface(
@@ -1237,13 +1257,13 @@ private fun ProfileSongCard(
                     )
 
                     Text(
-                        text = if (song.rating <= 0.0) {
+                        text = if (ratingCount == 0) {
                             "No ratings yet"
                         } else {
                             String.format(
                                 Locale.US,
-                                "★ %.1f / 5",
-                                song.rating.coerceIn(0.0, 5.0)
+                                "★ %.1f / 5.0",
+                                liveRating
                             )
                         },
                         fontFamily = font,

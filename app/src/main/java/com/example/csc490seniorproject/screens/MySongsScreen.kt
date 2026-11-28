@@ -1,10 +1,15 @@
 package com.example.csc490seniorproject.screens
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +29,11 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -72,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.example.csc490seniorproject.R
 import com.example.csc490seniorproject.objects.Song
 import com.example.csc490seniorproject.viewmodels.CollaborationViewModel
@@ -140,6 +148,16 @@ fun MySongsScreen(navController: NavController, viewModel: MySongsVM = viewModel
                 items(songs, key = { it.id }) { currentItem ->
                     var expanded by remember { mutableStateOf(false) }
 
+                    var songPfp by remember(currentItem.id) {
+                        mutableStateOf("")
+                    }
+
+                    LaunchedEffect(currentItem.id) {
+                        viewModel.getSongPfp(currentItem.id) { url ->
+                            songPfp = url
+                        }
+                    }
+
                     Surface(
                         color = Color(0xFFbfb1fa),
                         modifier = Modifier.fillMaxWidth(),
@@ -157,10 +175,12 @@ fun MySongsScreen(navController: NavController, viewModel: MySongsVM = viewModel
                                     shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(2.dp, Color.Black)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.default_pfp),
+                                    coil.compose.AsyncImage(
+                                        model = songPfp.ifBlank {
+                                            R.drawable.default_pfp
+                                        },
+                                        contentDescription = "Song artwork",
                                         contentScale = ContentScale.Crop,
-                                        contentDescription = null,
                                         modifier = Modifier
                                             .size(90.dp)
                                             .clip(RoundedCornerShape(8.dp))
@@ -180,7 +200,6 @@ fun MySongsScreen(navController: NavController, viewModel: MySongsVM = viewModel
                                             fontFamily = fredoka,
                                             color = Color.White,
                                             fontSize = 20.sp,
-                                            fontWeight = FontWeight.Bold,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -424,6 +443,13 @@ fun MySongsScreen(navController: NavController, viewModel: MySongsVM = viewModel
             initialGenres = song.genre,
             initialDescription = song.description,
             confirmLabel = "Save",
+            songId = song.id,
+            onLoadPfp = { callback ->
+                viewModel.getSongPfp(song.id, callback)
+            },
+            onUploadPfp = { uri ->
+                viewModel.uploadSongPfp(song.id, uri)
+            },
             onDismiss = { editing = null },
             onConfirm = { name, tags, description ->
                 editing = null
@@ -458,7 +484,10 @@ fun SongDetailsDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, List<String>, String) -> Unit,
     templates: List<Pair<String, String>> = emptyList(),
-    onTemplateClick: (String) -> Unit = {}
+    onTemplateClick: (String) -> Unit = {},
+    songId: String? = null,
+    onLoadPfp: (((String) -> Unit) -> Unit)? = null,
+    onUploadPfp: ((Uri) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
     var description by remember {
@@ -466,6 +495,33 @@ fun SongDetailsDialog(
     }
     var selectedTags by remember {
         mutableStateOf(initialGenres.toSet())
+    }
+
+    // Artwork state
+    var songPfp by remember(songId) {
+        mutableStateOf("")
+    }
+
+    var temporaryArtworkUri by remember(songId) {
+        mutableStateOf<Uri?>(null)
+    }
+
+    val artworkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            temporaryArtworkUri = uri
+            onUploadPfp?.invoke(uri)
+        }
+    }
+
+    // Load existing artwork when editing a song
+    LaunchedEffect(songId) {
+        if (songId != null) {
+            onLoadPfp?.invoke { url ->
+                songPfp = url
+            }
+        }
     }
 
     val fredoka = FontFamily(
@@ -477,10 +533,117 @@ fun SongDetailsDialog(
         title = { Text(title) },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 450.dp)
+                modifier = Modifier
+                    .heightIn(max = 450.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+
+                // SONG ARTWORK EDITOR
+                if (songId != null) {
+                    Text(
+                        "Song Artwork",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier.size(110.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable {
+                                        artworkPicker.launch(
+                                            PickVisualMediaRequest(
+                                                ActivityResultContracts
+                                                    .PickVisualMedia
+                                                    .ImageOnly
+                                            )
+                                        )
+                                    },
+                                shape = RoundedCornerShape(12.dp),
+                                shadowElevation = 8.dp,
+                                border = BorderStroke(
+                                    2.dp,
+                                    Color(0xFF5D36EB)
+                                )
+                            ) {
+                                when {
+                                    temporaryArtworkUri != null -> {
+                                        AsyncImage(
+                                            model = temporaryArtworkUri,
+                                            contentDescription = "New song artwork",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+
+                                    songPfp.isNotBlank() -> {
+                                        AsyncImage(
+                                            model = songPfp,
+                                            contentDescription = "Song artwork",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+
+                                    else -> {
+                                        Image(
+                                            painter = painterResource(
+                                                R.drawable.default_pfp
+                                            ),
+                                            contentDescription = "Default song artwork",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF5D36EB),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(34.dp)
+                                    .clickable {
+                                        artworkPicker.launch(
+                                            PickVisualMediaRequest(
+                                                ActivityResultContracts
+                                                    .PickVisualMedia
+                                                    .ImageOnly
+                                            )
+                                        )
+                                    }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Edit song artwork",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        "Tap the artwork to choose a new image.",
+                        fontSize = 12.sp,
+                        color = Color.Gray,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                // SONG NAME
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
@@ -489,6 +652,7 @@ fun SongDetailsDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // DESCRIPTION
                 Text(
                     "Description",
                     fontWeight = FontWeight.Bold
@@ -513,6 +677,7 @@ fun SongDetailsDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // GENRES
                 Text(
                     "Song Tags",
                     fontWeight = FontWeight.Bold
@@ -562,6 +727,7 @@ fun SongDetailsDialog(
                     }
                 }
 
+                // TEMPLATES
                 if (templates.isNotEmpty()) {
                     Text(
                         "Start from a template",

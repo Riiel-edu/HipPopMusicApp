@@ -67,6 +67,7 @@ fun SongScreen(viewModel: SongScreenVM, songId: String = "", navController: NavC
             viewModel.uploadSongPfp(songId, uri)
         }
     }
+
     var songPfp by remember { mutableStateOf("") }
 
     LaunchedEffect(songId) {
@@ -279,9 +280,8 @@ fun SongScreen(viewModel: SongScreenVM, songId: String = "", navController: NavC
                 .collection("users")
                 .document(ownerId)
                 .addSnapshotListener { document, error ->
-                    if (active) {
-                        creatorProfileLoading = false
 
+                    if (active) {
                         if (error == null &&
                             document != null &&
                             document.exists()
@@ -294,12 +294,18 @@ fun SongScreen(viewModel: SongScreenVM, songId: String = "", navController: NavC
                                 ?.takeIf { it.isNotBlank() }
                                 ?: "No description provided."
 
-                            creatorProfilePictureUrl =
-                                document.getString("profilePictureUrl").orEmpty()
+                            viewModel.getUserPfp(ownerId) { url ->
+                                if (active) {
+                                    creatorProfilePictureUrl = url
+                                    creatorProfileLoading = false
+                                }
+                            }
+
                         } else {
                             creatorUsername = "Unknown user"
                             creatorAboutMe = "Unable to load creator details."
                             creatorProfilePictureUrl = ""
+                            creatorProfileLoading = false
                         }
                     }
                 }

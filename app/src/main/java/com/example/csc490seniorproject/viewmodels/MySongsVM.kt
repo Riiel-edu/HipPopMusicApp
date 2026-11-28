@@ -1,5 +1,6 @@
 package com.example.csc490seniorproject.viewmodels
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.csc490seniorproject.data.SongRepository
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.tasks.await
 
 class MySongsVM : ViewModel() {
@@ -195,6 +197,45 @@ class MySongsVM : ViewModel() {
     fun togglePublish(song: Song) = viewModelScope.launch {
         try { SongRepository.setPublished(song.id, !song.published); refresh() }
         catch (e: Exception) { _error.value = "Couldn't publish: ${e.message}" }
+    }
+
+    fun getSongPfp(songId: String, onResult: (String) -> Unit) {
+        val imageRef = FirebaseStorage.getInstance(
+            "gs://senior-project-13e67.firebasestorage.app"
+        ).reference.child("songPictures/$songId.jpg")
+
+        imageRef.metadata
+            .addOnSuccessListener {
+                imageRef.downloadUrl
+                    .addOnSuccessListener { uri ->
+                        onResult(uri.toString())
+                    }
+                    .addOnFailureListener {
+                        onResult("")
+                    }
+            }
+            .addOnFailureListener {
+                onResult("")
+            }
+    }
+
+    fun uploadSongPfp(songId: String, imageUri: Uri) {
+        println("SONG: Starting image upload")
+
+        val storageRef = FirebaseStorage.getInstance(
+            "gs://senior-project-13e67.firebasestorage.app"
+        )
+            .reference
+            .child("songPictures/$songId.jpg")
+
+        storageRef.putFile(imageUri)
+            .addOnSuccessListener {
+                println("SONG: Image uploaded successfully to Storage!")
+            }
+            .addOnFailureListener { e ->
+                println("SONG: Image upload failed: ${e.message}")
+                e.printStackTrace()
+            }
     }
 
     fun toggleFriendsOnly(song: Song) = viewModelScope.launch {

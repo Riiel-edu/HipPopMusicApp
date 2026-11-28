@@ -17,6 +17,5 @@ class User (
     @ColumnInfo var songs: List<Song>,
     @ColumnInfo var friends: List<User>,
     val ageGroup: String = ""
-
     ){
 }

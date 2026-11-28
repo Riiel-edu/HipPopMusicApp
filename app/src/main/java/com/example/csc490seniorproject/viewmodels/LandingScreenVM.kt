@@ -13,6 +13,7 @@ import com.example.csc490seniorproject.objects.Song
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -51,6 +52,18 @@ class LandingScreenVM(application: Application) :
     private val _loading = MutableStateFlow(false)
     val loading = _loading.asStateFlow()
 
+    private var myAgeGroup: String? = null
+
+    private val _topSongPictures =
+        MutableStateFlow<Map<String, String>>(emptyMap())
+
+    val topSongPictures = _topSongPictures.asStateFlow()
+
+    private val _friendSongPictures =
+        MutableStateFlow<Map<String, String>>(emptyMap())
+
+    val friendSongPictures = _friendSongPictures.asStateFlow()
+
     fun refresh() = viewModelScope.launch {
         _loading.value = true
         _error.value = null
@@ -62,6 +75,12 @@ class LandingScreenVM(application: Application) :
                 loadPendingReports()
                 loadFinishedReports()
             } else {
+                myAgeGroup = loadMyAgeGroup()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException(
+                        "Unable to verify your age group."
+                    )
+
                 loadTopSongs()
                 loadFriendActivity()
             }
@@ -158,6 +177,65 @@ class LandingScreenVM(application: Application) :
         _pendingReports.value = cases
     }
 
+    private suspend fun loadMyAgeGroup(): String? {
+        val uid = auth.currentUser?.uid ?: return null
+
+        return try {
+            val document = db.collection("users")
+                .document(uid)
+                .get()
+                .await()
+
+            document.getString("ageGroup")
+
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "LandingScreenVM",
+                "Failed to load age group",
+                e
+            )
+            null
+        }
+    }
+
+    private suspend fun isSameAgeGroup(ownerId: String): Boolean {
+        val myGroup = myAgeGroup ?: return false
+
+        return try {
+            val document = db.collection("users")
+                .document(ownerId)
+                .get()
+                .await()
+
+            document.getString("ageGroup") == myGroup
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "LandingScreenVM",
+                "Failed to verify owner age group: $ownerId",
+                e
+            )
+            false
+        }
+    }
+    private suspend fun getSongPicture(songId: String): String? {
+        return try {
+            FirebaseStorage.getInstance(
+                "gs://senior-project-13e67.firebasestorage.app"
+            ).reference
+                .child("songPictures/$songId.jpg")
+                .downloadUrl
+                .await()
+                .toString()
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "LandingScreenVM",
+                "Failed to load song picture: $songId",
+                e
+            )
+            null
+        }
+    }
+
     private suspend fun loadFinishedReports() {
         val queues = db.collection("reportQueues").get().await()
 
@@ -192,7 +270,12 @@ class LandingScreenVM(application: Application) :
             Locale.US
         ).format(Date())
 
-        val publishedSongs = SongRepository.publishedSongs()
+        val allPublishedSongs = SongRepository.publishedSongs()
+
+        val publishedSongs = allPublishedSongs.filter { song ->
+            song.ownerId.isNotBlank() &&
+                    isSameAgeGroup(song.ownerId)
+        }
 
         val dailyViews = db.collection("dailySongViews")
             .whereEqualTo("date", today)
@@ -216,6 +299,16 @@ class LandingScreenVM(application: Application) :
 
             song.copy(rating = averageRating)
         }
+
+        val songPictures = mutableMapOf<String, String>()
+
+        topSongs.forEach { song ->
+            getSongPicture(song.id)?.let { url ->
+                songPictures[song.id] = url
+            }
+        }
+
+        _topSongPictures.value = songPictures
     }
 
     private suspend fun loadFriendActivity() {
@@ -236,13 +329,24 @@ class LandingScreenVM(application: Application) :
 
         if (friendIds.isEmpty()) {
             _friendActivity.value = emptyList()
+            _friendSongPictures.value = emptyMap()
+            return
+        }
+
+        val sameAgeGroupFriends = friendIds.filter { friendId ->
+            isSameAgeGroup(friendId)
+        }
+
+        if (sameAgeGroupFriends.isEmpty()) {
+            _friendActivity.value = emptyList()
+            _friendSongPictures.value = emptyMap()
             return
         }
 
         val publishedSongs = SongRepository.publishedSongs()
-            .filter { it.ownerId in friendIds }
+            .filter { it.ownerId in sameAgeGroupFriends }
 
-        val friendsOnlySongs = friendIds.flatMap { friendId ->
+        val friendsOnlySongs = sameAgeGroupFriends.flatMap { friendId ->
             SongRepository.friendsOnlySongs(friendId)
         }
 
@@ -252,6 +356,16 @@ class LandingScreenVM(application: Application) :
             .take(10)
 
         val friendNames = mutableMapOf<String, String>()
+
+        val songPictures = mutableMapOf<String, String>()
+
+        recentSongs.forEach { song ->
+            getSongPicture(song.id)?.let { url ->
+                songPictures[song.id] = url
+            }
+        }
+
+        _friendSongPictures.value = songPictures
 
         recentSongs.map { it.ownerId }.distinct().forEach { friendId ->
             val profile = db.collection("users")
