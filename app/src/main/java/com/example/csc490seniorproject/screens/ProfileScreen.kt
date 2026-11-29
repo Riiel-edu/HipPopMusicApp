@@ -96,6 +96,20 @@ import kotlinx.coroutines.launch
 private enum class ProfileTab { SONGS, FRIENDS }
 @Composable
 fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, username: String,profileID: String? = null) {
+    var isModerator by remember {
+        mutableStateOf(false)
+    }
+    val currentUserId = FirebaseAuth.getInstance().currentUser?.uid
+
+    LaunchedEffect(currentUserId) {
+        if (currentUserId != null) {
+            viewModel.checkIfModerator(currentUserId) { result ->
+                isModerator = result
+                println("MODERATOR STATUS: $isModerator")
+            }
+        }
+
+    }
     var isEditing by remember(username) {
         mutableStateOf(false)
     }
@@ -202,10 +216,21 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
             val uid = currentUid
 
             if (uid != null) {
-                viewModel.uploadProfilePicture(
-                    uid = uid,
-                    imageUri = uri
-                )
+                if(isModerator){
+                    profileUid?.let { uid ->
+                        viewModel.uploadProfilePicture(
+                            uid = uid,
+                            imageUri = uri
+                        )
+                    }
+
+                }else{
+                    viewModel.uploadProfilePicture(
+                        uid = uid,
+                        imageUri = uri
+                    )
+                }
+
             } else {
                 println("PROFILE: Cannot upload image; currentUid is null")
             }
@@ -677,9 +702,11 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
                     }
 
                     if (
+                        (
                         currentUid != null &&
                         profileUid != null &&
                         currentUid == profileUid
+                                ) || isModerator
                     ) {
                         Button(
                             onClick = {

@@ -16,10 +16,10 @@ import kotlin.collections.set
 import kotlin.text.get
 import android.net.Uri
 import com.google.firebase.storage.FirebaseStorage
+private var profileDetailsGeneration = 0
 enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
 
-class ProfileScreenVM(application: Application) : AndroidViewModel(application) {
-    private var profileDetailsGeneration = 0
+ class ProfileScreenVM(application: Application) : AndroidViewModel(application) {
     val songsList = mutableStateListOf<Song>()
     val friendsList = mutableStateListOf<User>()
     var messageList = mutableStateListOf<String>()
@@ -57,30 +57,26 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             songsList.add(Song())
             songsList.add(Song())
-            friendsList.add(
-                User(
-                    username = "Username",
-                    first_name = "Fname",
-                    last_name = "Lname",
-                    privacy = false,
-                    DoB = "1/1/2020",
-                    email = "email@mmm",
-                    songs = songsList,
-                    friends = friendsList,
-                )
-            )
-            friendsList.add(
-                User(
-                    username = "Username2",
-                    first_name = "Fname",
-                    last_name = "Lname",
-                    privacy = false,
-                    DoB = "1/1/2020",
-                    email = "email@mmm",
-                    songs = songsList,
-                    friends = friendsList
-                )
-            )
+            friendsList.add(User(
+                username = "Username",
+                first_name = "Fname",
+                last_name = "Lname",
+                privacy = false,
+                DoB = "1/1/2020",
+                email = "email@mmm",
+                songs = songsList,
+                friends = friendsList,
+            ))
+            friendsList.add(User(
+                username = "Username2",
+                first_name = "Fname",
+                last_name = "Lname",
+                privacy = false,
+                DoB = "1/1/2020",
+                email = "email@mmm",
+                songs = songsList,
+                friends = friendsList
+            ))
             messageList.add("Hey")
 
         }
@@ -237,13 +233,11 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
                         db.collection("songs").document(songId).get()
                             .addOnSuccessListener { songDocument ->
                                 if (songDocument.exists()) {
-                                    songsList.add(
-                                        Song(
-                                            id = songId,
-                                            name = songDocument.getString("name") ?: "",
-                                            rating = songDocument.getDouble("rating") ?: 0.0
-                                        )
-                                    )
+                                    songsList.add(Song(
+                                        id = songId,
+                                        name = songDocument.getString("name") ?: "",
+                                        rating = songDocument.getDouble("rating") ?: 0.0
+                                    ))
                                 }
                             }
                     }
@@ -302,25 +296,17 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
     fun checkFriendStatus(myUid: String, otherUid: String) {
         db.collection("users").document(myUid).collection("friends").document(otherUid).get()
             .addOnSuccessListener { friendDoc ->
-                if (friendDoc.exists()) {
-                    friendStatus = FriendStatus.FRIENDS; return@addOnSuccessListener
-                }
-                db.collection("users").document(otherUid).collection("friendRequests")
-                    .document(myUid).get()
+                if (friendDoc.exists()) { friendStatus = FriendStatus.FRIENDS; return@addOnSuccessListener }
+                db.collection("users").document(otherUid).collection("friendRequests").document(myUid).get()
                     .addOnSuccessListener { sentDoc ->
-                        if (sentDoc.exists()) {
-                            friendStatus = FriendStatus.REQUEST_SENT; return@addOnSuccessListener
-                        }
-                        db.collection("users").document(myUid).collection("friendRequests")
-                            .document(otherUid).get()
+                        if (sentDoc.exists()) { friendStatus = FriendStatus.REQUEST_SENT; return@addOnSuccessListener }
+                        db.collection("users").document(myUid).collection("friendRequests").document(otherUid).get()
                             .addOnSuccessListener { receivedDoc ->
-                                friendStatus =
-                                    if (receivedDoc.exists()) FriendStatus.REQUEST_RECEIVED else FriendStatus.NONE
+                                friendStatus = if (receivedDoc.exists()) FriendStatus.REQUEST_RECEIVED else FriendStatus.NONE
                             }
                     }
             }
     }
-
     fun getFriendPfp(username: String, onResult: (String) -> Unit) {
         db.collection("usernames")
             .document(username.lowercase())
@@ -348,8 +334,9 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
                 println("PROFILE: Username lookup failed: ${it.message}")
                 onResult("")
             }
-    }
 
+
+    }
     fun sendFriendRequest(myUid: String, targetUid: String) {
         db.collection("users").document(targetUid).collection("friendRequests").document(myUid)
             .set(mapOf("from" to myUid, "createdAt" to FieldValue.serverTimestamp()))
@@ -359,18 +346,11 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
 
     fun acceptFriendRequest(myUid: String, requesterUid: String) {
         val batch = db.batch()
-        batch.set(
-            db.collection("users").document(myUid).collection("friends").document(requesterUid),
-            mapOf("createdAt" to FieldValue.serverTimestamp())
-        )
-        batch.set(
-            db.collection("users").document(requesterUid).collection("friends").document(myUid),
-            mapOf("createdAt" to FieldValue.serverTimestamp())
-        )
-        batch.delete(
-            db.collection("users").document(myUid).collection("friendRequests")
-                .document(requesterUid)
-        )
+        batch.set(db.collection("users").document(myUid).collection("friends").document(requesterUid),
+            mapOf("createdAt" to FieldValue.serverTimestamp()))
+        batch.set(db.collection("users").document(requesterUid).collection("friends").document(myUid),
+            mapOf("createdAt" to FieldValue.serverTimestamp()))
+        batch.delete(db.collection("users").document(myUid).collection("friendRequests").document(requesterUid))
         batch.commit()
             .addOnSuccessListener {
                 friendStatus = FriendStatus.FRIENDS
@@ -399,125 +379,155 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
                     db.collection("users").document(requesterUid).get()
                         .addOnSuccessListener { userDoc ->
                             if (userDoc.exists()) {
-                                incomingRequests.add(
-                                    User(
-                                        username = userDoc.getString("username") ?: "",
-                                        first_name = userDoc.getString("first_name") ?: "",
-                                        last_name = userDoc.getString("last_name") ?: "",
-                                        privacy = userDoc.getBoolean("privacy") ?: false,
-                                        DoB = userDoc.getString("dob") ?: "",
-                                        email = userDoc.getString("email") ?: "",
-                                        songs = arrayListOf(),
-                                        friends = arrayListOf(),
-                                        uid = requesterUid
-                                    )
-                                )
+                                incomingRequests.add(User(
+                                    username = userDoc.getString("username") ?: "",
+                                    first_name = userDoc.getString("first_name") ?: "",
+                                    last_name = userDoc.getString("last_name") ?: "",
+                                    privacy = userDoc.getBoolean("privacy") ?: false,
+                                    DoB = userDoc.getString("dob") ?: "",
+                                    email = userDoc.getString("email") ?: "",
+                                    songs = arrayListOf(),
+                                    friends = arrayListOf(),
+                                    uid = requesterUid
+                                ))
                             }
                         }
                 }
             }
     }
+     fun getSongPfp(songId: String, onResult: (String) -> Unit) {
+         FirebaseStorage.getInstance(
+             "gs://senior-project-13e67.firebasestorage.app"
+         ).reference
+             .child("songPictures/$songId.jpg")
+             .downloadUrl
+             .addOnSuccessListener {
+                 onResult(it.toString())
+             }
+             .addOnFailureListener {
+                 println("SONG: Failed to load song pfp: ${it.message}")
+                 onResult("")
+             }
+     }
 
-    fun getSongPfp(songId: String, onResult: (String) -> Unit) {
-        FirebaseStorage.getInstance(
-            "gs://senior-project-13e67.firebasestorage.app"
-        ).reference
-            .child("songPictures/$songId.jpg")
-            .downloadUrl
-            .addOnSuccessListener {
-                onResult(it.toString())
-            }
-            .addOnFailureListener {
-                println("SONG: Failed to load song pfp: ${it.message}")
-                onResult("")
-            }
-    }
+     fun checkIfModerator(
+         userId: String,
+         onResult: (Boolean) -> Unit
+     ) {
+         println("MODERATOR_CHECK: Function called for $userId")
 
-    fun getProfileDetails(myUid: String, onLoaded: () -> Unit = {}) {
-        profileDetailsGeneration++
-        val generation = profileDetailsGeneration
+         val db = FirebaseFirestore.getInstance()
 
-        println("PROFILE: getProfileDetails() called")
-        println("PROFILE: myUid = $myUid")
+         db.collection("moderators")
+             .get()
+             .addOnSuccessListener { documents ->
+                 println("MODERATOR_CHECK: Firestore query succeeded")
+                 println("MODERATOR_CHECK: Documents found: ${documents.size()}")
 
-        db.collection("users").document(myUid).get()
-            .addOnSuccessListener { document ->
-                if (generation != profileDetailsGeneration) return@addOnSuccessListener
+                 val moderatorDocument = documents.documents.find {
+                     it.id == userId
+                 }
 
-                println("FIREBASE: User document retrieved successfully")
-                println("FIREBASE: Document exists = ${document.exists()}")
+                 println("MODERATOR_CHECK: Matching document: ${moderatorDocument?.id}")
 
-                if (document.exists()) {
-                    val displayName = document.getString("displayName")
-                    val username = document.getString("username") ?: ""
+                 val enabled = moderatorDocument?.getBoolean("enabled") ?: false
 
-                    println("PROFILE: Firestore displayName = $displayName")
-                    println("PROFILE: Firestore username = $username")
+                 println("MODERATOR_CHECK: User: $userId | Enabled: $enabled")
 
-                    profileUsername = if (displayName.isNullOrBlank()) {
-                        username
-                    } else {
-                        displayName
-                    }
+                 onResult(enabled)
+             }
+             .addOnFailureListener { error ->
+                 println("MODERATOR_CHECK: Firestore error: ${error.message}")
+                 onResult(false)
+             }
+     }
 
-                    aboutMe = document.getString("aboutMe") ?: ""
 
-                    println("PROFILE: Loading profile picture from Storage")
+     fun getProfileDetails(myUid: String, onLoaded: () -> Unit = {}) {
+         profileDetailsGeneration++
+         val generation = profileDetailsGeneration
 
-                    val storageRef = FirebaseStorage.getInstance()
-                        .reference
-                        .child("profilePictures/$myUid.jpg")
+         println("PROFILE: getProfileDetails() called")
+         println("PROFILE: myUid = $myUid")
 
-                    storageRef.downloadUrl
-                        .addOnSuccessListener { downloadUri ->
-                            if (generation != profileDetailsGeneration) return@addOnSuccessListener
-                            profilePictureUrl = downloadUri.toString()
-                            println("PROFILE: Storage picture URL = $profilePictureUrl")
-                        }
-                        .addOnFailureListener { e ->
-                            if (generation != profileDetailsGeneration) return@addOnFailureListener
-                            println("PROFILE: Failed to get profile picture from Storage: ${e.message}")
-                            profilePictureUrl = ""
-                        }
-                        .addOnCompleteListener {
-                            if (generation != profileDetailsGeneration) return@addOnCompleteListener
+         db.collection("users").document(myUid).get()
+             .addOnSuccessListener { document ->
+                 if (generation != profileDetailsGeneration) return@addOnSuccessListener
 
-                            val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+                 println("FIREBASE: User document retrieved successfully")
+                 println("FIREBASE: Document exists = ${document.exists()}")
 
-                            if (displayName.isNullOrBlank() && auth.currentUser?.uid == myUid) {
-                                println("FIREBASE: displayName is blank; updating it")
+                 if (document.exists()) {
+                     val displayName = document.getString("displayName")
+                     val username = document.getString("username") ?: ""
 
-                                db.collection("users").document(myUid)
-                                    .set(
-                                        mapOf("displayName" to username),
-                                        com.google.firebase.firestore.SetOptions.merge()
-                                    )
-                                    .addOnSuccessListener {
-                                        println("FIREBASE: Created displayName = $username")
-                                        onLoaded()
-                                    }
-                                    .addOnFailureListener { e ->
-                                        println("FIREBASE: Failed to create displayName: ${e.message}")
-                                        e.printStackTrace()
-                                        onLoaded()
-                                    }
-                            } else {
-                                println("FIREBASE: Loaded displayName = $displayName")
-                                onLoaded()
-                            }
-                        }
-                } else {
-                    println("FIREBASE: User document does not exist for UID = $myUid")
-                    onLoaded()
-                }
-            }
-            .addOnFailureListener { e ->
-                if (generation != profileDetailsGeneration) return@addOnFailureListener
-                println("FIREBASE: Failed to get profile details: ${e.message}")
-                e.printStackTrace()
-                onLoaded()
-            }
-    }
+                     println("PROFILE: Firestore displayName = $displayName")
+                     println("PROFILE: Firestore username = $username")
+
+                     profileUsername = if (displayName.isNullOrBlank()) {
+                         username
+                     } else {
+                         displayName
+                     }
+
+                     aboutMe = document.getString("aboutMe") ?: ""
+
+                     println("PROFILE: Loading profile picture from Storage")
+
+                     val storageRef = FirebaseStorage.getInstance()
+                         .reference
+                         .child("profilePictures/$myUid.jpg")
+
+                     storageRef.downloadUrl
+                         .addOnSuccessListener { downloadUri ->
+                             if (generation != profileDetailsGeneration) return@addOnSuccessListener
+                             profilePictureUrl = downloadUri.toString()
+                             println("PROFILE: Storage picture URL = $profilePictureUrl")
+                         }
+                         .addOnFailureListener { e ->
+                             if (generation != profileDetailsGeneration) return@addOnFailureListener
+                             println("PROFILE: Failed to get profile picture from Storage: ${e.message}")
+                             profilePictureUrl = ""
+                         }
+                         .addOnCompleteListener {
+                             if (generation != profileDetailsGeneration) return@addOnCompleteListener
+
+                             val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+
+                             if (displayName.isNullOrBlank() && auth.currentUser?.uid == myUid) {
+                                 println("FIREBASE: displayName is blank; updating it")
+
+                                 db.collection("users").document(myUid)
+                                     .set(
+                                         mapOf("displayName" to username),
+                                         com.google.firebase.firestore.SetOptions.merge()
+                                     )
+                                     .addOnSuccessListener {
+                                         println("FIREBASE: Created displayName = $username")
+                                         onLoaded()
+                                     }
+                                     .addOnFailureListener { e ->
+                                         println("FIREBASE: Failed to create displayName: ${e.message}")
+                                         e.printStackTrace()
+                                         onLoaded()
+                                     }
+                             } else {
+                                 println("FIREBASE: Loaded displayName = $displayName")
+                                 onLoaded()
+                             }
+                         }
+                 } else {
+                     println("FIREBASE: User document does not exist for UID = $myUid")
+                     onLoaded()
+                 }
+             }
+             .addOnFailureListener { e ->
+                 if (generation != profileDetailsGeneration) return@addOnFailureListener
+                 println("FIREBASE: Failed to get profile details: ${e.message}")
+                 e.printStackTrace()
+                 onLoaded()
+             }
+     }
 
     fun uploadProfilePicture(uid: String, imageUri: Uri) {
         println("PROFILE: Starting image upload")
@@ -584,12 +594,11 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
         batch.update(db.collection("usernames").document(usernameKey), "privacy", private)
 
         batch.commit().addOnSuccessListener {
-            isPrivate = private
-            onSuccess()
-        }
+                isPrivate = private
+                onSuccess()
+            }
             .addOnFailureListener {
-                onError(
-                    it.localizedMessage ?: "Unable to update account privacy."
+                onError(it.localizedMessage ?: "Unable to update account privacy."
                 )
             }
     }
@@ -601,12 +610,7 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
     // blocker usually can't read the blocked account's gated users/{uid}
     // doc anymore once there's no friendship -- Settings needs a name
     // without that read.
-    fun blockUser(
-        myUid: String,
-        targetUid: String,
-        targetUsername: String,
-        onDone: () -> Unit = {}
-    ) {
+    fun blockUser(myUid: String, targetUid: String, targetUsername: String, onDone: () -> Unit = {}) {
         val batch = db.batch()
 
         batch.set(
@@ -618,18 +622,10 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
             )
         )
 
-        batch.delete(
-            db.collection("users").document(myUid).collection("friends").document(targetUid)
-        )
-        batch.delete(
-            db.collection("users").document(targetUid).collection("friends").document(myUid)
-        )
-        batch.delete(
-            db.collection("users").document(targetUid).collection("friendRequests").document(myUid)
-        )
-        batch.delete(
-            db.collection("users").document(myUid).collection("friendRequests").document(targetUid)
-        )
+        batch.delete(db.collection("users").document(myUid).collection("friends").document(targetUid))
+        batch.delete(db.collection("users").document(targetUid).collection("friends").document(myUid))
+        batch.delete(db.collection("users").document(targetUid).collection("friendRequests").document(myUid))
+        batch.delete(db.collection("users").document(myUid).collection("friendRequests").document(targetUid))
 
         batch.commit()
             .addOnSuccessListener {
@@ -647,13 +643,17 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
             }
     }
 
+
     fun unblockUser(myUid: String, targetUid: String, onDone: () -> Unit = {}) {
-        db.collection("users").document(myUid).collection("blockedUsers").document(targetUid)
-            .delete().addOnSuccessListener {
+        db.collection("users").document(myUid)
+            .collection("blockedUsers").document(targetUid)
+            .delete()
+            .addOnSuccessListener {
                 isBlockedByMe = false
                 blockedUsersList.removeAll { it.uid == targetUid }
                 onDone()
-            }.addOnFailureListener { e ->
+            }
+            .addOnFailureListener { e ->
                 println("FIREBASE: unblockUser failed: $e")
             }
     }
@@ -678,25 +678,21 @@ class ProfileScreenVM(application: Application) : AndroidViewModel(application) 
                         )
                     )
                 }
-            }.addOnFailureListener { e ->
+            }
+            .addOnFailureListener { e ->
                 println("FIREBASE: loadBlockedUsers failed: $e")
             }
     }
+     fun unfriend(myUid: String, targetUid: String) {
+         val batch = db.batch()
+         batch.delete(db.collection("users").document(myUid).collection("friends").document(targetUid))
+         batch.delete(db.collection("users").document(targetUid).collection("friends").document(myUid))
 
-    fun unfriend(myUid: String, targetUid: String) {
-        val batch = db.batch()
-        batch.delete(
-            db.collection("users").document(myUid).collection("friends").document(targetUid)
-        )
-        batch.delete(
-            db.collection("users").document(targetUid).collection("friends").document(myUid)
-        )
-
-        batch.commit()
-            .addOnSuccessListener {
-                friendStatus = FriendStatus.NONE
-                friendsList.removeAll { it.uid == targetUid }
-            }
-            .addOnFailureListener { e -> println("FIREBASE: unfriend failed: $e") }
-    }
+         batch.commit()
+             .addOnSuccessListener {
+                 friendStatus = FriendStatus.NONE
+                 friendsList.removeAll { it.uid == targetUid }
+             }
+             .addOnFailureListener { e -> println("FIREBASE: unfriend failed: $e") }
+     }
 }
