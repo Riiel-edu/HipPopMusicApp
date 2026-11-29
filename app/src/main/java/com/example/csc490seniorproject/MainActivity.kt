@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                             currentRoute != "SplashScreen" &&
                             currentRoute != "LoginScreen" &&
                             currentRoute != "RegisterScreen" &&
-                            currentRoute != "GameScreen"
+                            !currentRoute.startsWith("GameScreen")
 
                 val navItemsList = listOf(
                     NavItem(

@@ -31,7 +31,7 @@ class HighQualityPlaybackEngine(
     private val scope: CoroutineScope
 ) {
     private val soundPool: SoundPool = SoundPool.Builder()
-        .setMaxStreams(24)
+        .setMaxStreams(64)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -263,40 +263,73 @@ class HighQualityPlaybackEngine(
     }
 
 
-    private fun playOneShot(instrument: Instrument, pitch: Int, velocity: Int, volume: Float, durationMs: Double) {
-        val vol = (velocity / 127f).coerceIn(0f, 1f) * volume.coerceIn(0f, 1f) * VOICE_GAIN
+
+    private fun playOneShot(
+        instrument: Instrument,
+        pitch: Int,
+        velocity: Int,
+        volume: Float,
+        durationMs: Double
+    ) {
+        val vol = (velocity / 127f).coerceIn(0f, 1f) *
+                volume.coerceIn(0f, 1f) * VOICE_GAIN
 
         if (instrument == Instrument.DRUMS) {
             val resId = drumSampleMap()[pitch] ?: return
             val soundId = resIdToSoundId[resId] ?: return
+
             soundPool.play(soundId, vol, vol, 1, 0, 1f)
             return
         }
 
-        val zone = sampleZonesForInstrument(instrument).minByOrNull { abs(it.basePitch - pitch) } ?: return
+        val zone = sampleZonesForInstrument(instrument)
+            .minByOrNull { abs(it.basePitch - pitch) } ?: return
+
         val soundId = resIdToSoundId[zone.resId] ?: return
-        val rate = 2.0.pow((pitch - zone.basePitch) / 12.0).toFloat().coerceIn(0.5f, 2.0f)
 
-        if (instrument !in SUSTAINED_INSTRUMENTS) {
+        val rate = 2.0.pow((pitch - zone.basePitch) / 12.0)
+            .toFloat()
+            .coerceIn(0.125f, 2.0f)
 
-            soundPool.play(soundId, vol, vol, 1, 0, rate)
+        val isSynth = instrument == Instrument.SYNTH
+
+        val streamId = soundPool.play(
+            soundId,
+            vol,
+            vol,
+            1,
+            if (isSynth) -1 else 0,
+            rate
+        )
+
+        if (streamId == 0) {
+            android.util.Log.e(
+                "PlaybackEngine",
+                "Failed to play $instrument pitch=$pitch"
+            )
             return
         }
 
-        val streamId = soundPool.play(soundId, vol, vol, 1, -1, rate) // loop = -1 (infinite)
-        if (streamId != 0) {
-            scope.launch(Dispatchers.Default) {
-                val totalMs = durationMs.toLong().coerceAtLeast(1)
-                val fadeMs = minOf(FADE_OUT_MS, totalMs)
-                delay(totalMs - fadeMs)
-                val steps = (fadeMs / FADE_STEP_MS).toInt().coerceAtLeast(1)
-                for (i in 1..steps) {
-                    val v = vol * (1f - i / steps.toFloat())
-                    soundPool.setVolume(streamId, v, v)
-                    delay(FADE_STEP_MS)
-                }
-                soundPool.stop(streamId)
+        // Piano, guitar, bass, and synth are duration-based.
+        scope.launch(Dispatchers.Default) {
+            val totalMs = durationMs.toLong().coerceAtLeast(1)
+            val fadeMs = minOf(FADE_OUT_MS, totalMs)
+
+            delay(totalMs - fadeMs)
+
+            val steps = (fadeMs / FADE_STEP_MS)
+                .toInt()
+                .coerceAtLeast(1)
+
+            for (i in 1..steps) {
+                val v = vol * (1f - i / steps.toFloat())
+
+                soundPool.setVolume(streamId, v, v)
+
+                delay(FADE_STEP_MS)
             }
+
+            soundPool.stop(streamId)
         }
     }
 

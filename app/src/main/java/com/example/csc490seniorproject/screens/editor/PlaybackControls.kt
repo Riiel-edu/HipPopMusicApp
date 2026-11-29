@@ -100,11 +100,13 @@ fun PlayStopButton(isPlaying: Boolean, onPlay: () -> Unit, onStop: () -> Unit) {
     }
 }
 
+
 private val NOTE_LENGTH_OPTIONS = listOf(
-    "1/8 ♪" to 1,
-    "1/4 ♩" to 2,
-    "1/2 \uD834\uDD5E" to 4,
-    "Whole \uD834\uDD5D" to 8
+    "1/16 \uD834\uDD61" to 1,
+    "1/8 ♪" to 2,
+    "1/4 ♩" to 4,
+    "1/2 𝅗𝅥" to 8,
+    "Whole 𝅝" to 16
 )
 
 @Composable

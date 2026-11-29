@@ -89,8 +89,13 @@ private fun pitchClassOf(pitch: Int): Int = ((pitch % 12) + 12) % 12
 
 private fun melodicRows(): List<RowSpec> =
     noteNames.mapIndexed { index, name ->
-        RowSpec(key = index, label = name, color = noteColors[index], isAccidental = name.endsWith("#"))
-    }
+        RowSpec(
+            key = index,
+            label = name,
+            color = noteColors[index],
+            isAccidental = name.endsWith("#")
+        )
+    }.reversed()
 
 private fun drumRows(): List<RowSpec> = listOf(
     RowSpec(49, "Crash", Color(0xFF4DCFC0), false),
@@ -244,7 +249,6 @@ private fun TrackPianoRollSection(
 ) {
     val isDrums = track.instrument == Instrument.DRUMS
     val rows = remember(track.instrument) { if (isDrums) drumRows() else melodicRows() }
-    val vScroll = rememberScrollState()
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -274,8 +278,8 @@ private fun TrackPianoRollSection(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        Row(modifier = Modifier.fillMaxWidth().height(36.dp * rows.size.coerceAtMost(6))) {
-            KeysColumn(rows = rows, locked = locked, vScroll = vScroll)
+        Row(modifier = Modifier.fillMaxWidth()) {
+            KeysColumn(rows = rows, locked = locked)
             NoteGrid(
                 rows = rows,
                 instrument = track.instrument,
@@ -286,7 +290,6 @@ private fun TrackPianoRollSection(
                 stepsPerBar = stepsPerBar,
                 playheadStep = playheadStep,
                 hScroll = hScroll,
-                vScroll = vScroll,
                 onPlaceNote = onPlaceNote,
                 onDeleteNote = onDeleteNote
             )
@@ -321,8 +324,8 @@ private fun OctaveStepper(octave: Int, onOctaveChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun KeysColumn(rows: List<RowSpec>, locked: Boolean, vScroll: ScrollState) {
-    Column(modifier = Modifier.width(60.dp).verticalScroll(vScroll, enabled = false)) {
+private fun KeysColumn(rows: List<RowSpec>, locked: Boolean) {
+    Column(modifier = Modifier.width(60.dp)) {
         rows.forEach { row ->
             val background = when {
                 locked && row.isAccidental -> PartnerRowAccidental
@@ -330,6 +333,7 @@ private fun KeysColumn(rows: List<RowSpec>, locked: Boolean, vScroll: ScrollStat
                 row.isAccidental -> Color(0xFFF1EDFC)
                 else -> Color.White
             }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -337,7 +341,13 @@ private fun KeysColumn(rows: List<RowSpec>, locked: Boolean, vScroll: ScrollStat
                     .background(background),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = row.label, fontFamily = fredoka, fontSize = 11.sp, color = Color(0xFF444444), textAlign = TextAlign.Center)
+                Text(
+                    text = row.label,
+                    fontFamily = fredoka,
+                    fontSize = 11.sp,
+                    color = Color(0xFF444444),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -354,7 +364,6 @@ private fun NoteGrid(
     stepsPerBar: Int,
     playheadStep: Int?,
     hScroll: ScrollState,
-    vScroll: ScrollState,
     onPlaceNote: (pitch: Int, step: Int) -> Unit,
     onDeleteNote: (noteId: String) -> Unit
 ) {
@@ -368,7 +377,7 @@ private fun NoteGrid(
         if (instrument == Instrument.DRUMS) rows.indexOfFirst { it.key == notePitch }
         else rows.indexOfFirst { it.key == pitchClassOf(notePitch) }
 
-    Box(modifier = Modifier.horizontalScroll(hScroll, enabled = true).verticalScroll(vScroll, enabled = true)) {
+    Box(modifier = Modifier.horizontalScroll(hScroll, enabled = true)) {
         Canvas(
             modifier = Modifier
                 .size(gridWidth, gridHeight)
