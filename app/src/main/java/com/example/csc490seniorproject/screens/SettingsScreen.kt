@@ -53,6 +53,7 @@ fun SettingsScreen(
     onProfileClick: () -> Unit = {},
     onBlockedUsersClick: () -> Unit = {},
     onModeratorClick: () -> Unit = {},
+    onTutorialClick: () -> Unit = {},
     onLogoutClick: () -> Unit
 ) {
 
@@ -134,8 +135,13 @@ fun SettingsScreen(
                     )
                 }
             }
-
             SettingsCard("About", CardPurple, Purple) {
+                SettingsChoice(
+                    title = "Tutorial",
+                    value = "View",
+                    onClick = onTutorialClick
+                )
+                HorizontalDivider()
                 SettingsChoice(
                     title = "HipPop",
                     value = "App information",

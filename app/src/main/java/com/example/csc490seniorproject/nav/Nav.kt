@@ -47,6 +47,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.example.csc490seniorproject.screens.ChatBox
 import com.example.csc490seniorproject.moderation.Moderation.Companion.ModeratorScreen
+import com.example.csc490seniorproject.screens.TutorialScreen
 @Composable
 fun Nav(navController: NavHostController, modifier: Modifier) {
 
@@ -201,6 +202,10 @@ fun Nav(navController: NavHostController, modifier: Modifier) {
                     }
                 },
 
+                onTutorialClick = {
+                    navController.navigate("TutorialScreen")
+                },
+
                 onLogoutClick = {
                     FirebaseAuth.getInstance().signOut()
                     currentUsername = "Username"
@@ -211,6 +216,14 @@ fun Nav(navController: NavHostController, modifier: Modifier) {
                         }
                         launchSingleTop = true
                     }
+                }
+            )
+        }
+
+        composable(route = "TutorialScreen") {
+            TutorialScreen(
+                onFinish = {
+                    navController.popBackStack()
                 }
             )
         }
