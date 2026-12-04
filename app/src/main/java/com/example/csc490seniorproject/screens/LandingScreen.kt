@@ -76,6 +76,7 @@ import androidx.compose.material3.TextButton
 import coil.compose.AsyncImage
 import com.example.csc490seniorproject.moderation.Appeals
 import com.example.csc490seniorproject.moderation.SuspendedUsersButton
+import com.example.csc490seniorproject.moderation.ModerationUserName
 
 @Composable
 fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, username: String) {
@@ -327,10 +328,9 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp)) {
 
-                                            Text(
-                                                "Target: ${reportCase.targetUsername}",
-                                                fontFamily = fredoka,
-                                                color = Color(0xFF444444)
+                                            ModerationUserName(
+                                                uid = reportCase.targetUid,
+                                                label = "Account"
                                             )
 
                                             Text(
@@ -349,6 +349,10 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
                                                     "Report ${index + 1}",
                                                     fontFamily = fredoka,
                                                     color = Color(0xFF5D36EB)
+                                                )
+                                                ModerationUserName(
+                                                    uid = report.reporterId,
+                                                    label = "Reported by"
                                                 )
 
                                                 Text(
@@ -533,6 +537,16 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
                                             modifier = Modifier.padding(12.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
+                                            ModerationUserName(
+                                                uid = report.targetUid,
+                                                label = "Account"
+                                            )
+
+                                            ModerationUserName(
+                                                uid = report.moderatorId,
+                                                label = "Reviewed by"
+                                            )
+
                                             Text(
                                                 text = when (report.decision) {
                                                     "CONFIRMED" -> "Violation confirmed"
@@ -962,7 +976,8 @@ fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, user
                                                     shape = RoundedCornerShape(10.dp),
                                                     border = BorderStroke(2.dp, Color.Black)
                                                 ) {
-                                                    val profilePicture = friendSongPictures[activity.song.id]
+                                                    val profilePicture =
+                                                        friendSongPictures[activity.song.id]
 
                                                     if (profilePicture.isNullOrBlank()) {
                                                         Image(

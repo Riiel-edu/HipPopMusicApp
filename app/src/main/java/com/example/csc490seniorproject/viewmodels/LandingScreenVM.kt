@@ -125,6 +125,9 @@ class LandingScreenVM(application: Application) :
 
         for (queue in queues.documents) {
             val targetUid = queue.id
+            val moderatorAccount = db.collection("moderators").document(targetUid).get().await()
+
+            if (moderatorAccount.exists()) continue
             val caseId = queue.getString("caseId") ?: continue
             val reportCount = queue.getLong("reportCount")?.toInt() ?: 0
 

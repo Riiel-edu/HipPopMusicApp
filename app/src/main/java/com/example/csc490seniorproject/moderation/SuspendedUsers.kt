@@ -50,6 +50,8 @@ fun SuspendedUsersButton() {
         var suspendedCount by remember { mutableStateOf<Int?>(null) }
         var bannedCount by remember { mutableStateOf<Int?>(null) }
         var error by remember { mutableStateOf<String?>(null) }
+        var suspendedIds by remember { mutableStateOf<List<String>>(emptyList()) }
+        var bannedIds by remember { mutableStateOf<List<String>>(emptyList()) }
 
         val uid = currentUid
 
@@ -82,6 +84,9 @@ fun SuspendedUsersButton() {
                 var suspended = 0
                 var banned = 0
 
+                val currentSuspendedIds = mutableListOf<String>()
+                val currentBannedIds = mutableListOf<String>()
+
                 val fifteenDays = 15L * 24 * 60 * 60 * 1000
 
                 for (record in records.documents) {
@@ -109,6 +114,8 @@ fun SuspendedUsersButton() {
 
                     if (count >= 4L) {
                         banned++
+                        currentBannedIds.add(record.id)
+
                     } else {
                         val startedAt = record
                             .getTimestamp("startedAt")
@@ -124,6 +131,7 @@ fun SuspendedUsersButton() {
                             startedAt + fifteenDays
                         ) {
                             suspended++
+                            currentSuspendedIds.add(record.id)
                         }
                     }
                 }
@@ -131,6 +139,8 @@ fun SuspendedUsersButton() {
                 if (auth.currentUser?.uid == uid) {
                     suspendedCount = suspended
                     bannedCount = banned
+                    suspendedIds = currentSuspendedIds.toList()
+                    bannedIds = currentBannedIds.toList()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -214,15 +224,29 @@ fun SuspendedUsersButton() {
                         }
 
                         suspendedCount != null && bannedCount != null -> {
-                            Text(
-                                text = "Currently suspended: $suspendedCount"
-                            )
+                            Text("Currently suspended: $suspendedCount")
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            suspendedIds.forEach { userId ->
+                                key(userId) {
+                                    ModerationUserName(
+                                        uid = userId,
+                                        label = "Account"
+                                    )
+                                }
+                            }
 
-                            Text(
-                                text = "Permanently banned: $bannedCount"
-                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text("Permanently banned: $bannedCount")
+
+                            bannedIds.forEach { userId ->
+                                key(userId) {
+                                    ModerationUserName(
+                                        uid = userId,
+                                        label = "Account"
+                                    )
+                                }
+                            }
                         }
                     }
                 }
