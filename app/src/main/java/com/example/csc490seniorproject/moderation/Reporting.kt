@@ -63,7 +63,13 @@ class Reporting {
                     mapOf(
                         "caseId" to caseId,
                         "reportCount" to (queue.getLong("reportCount") ?: 0L) + 1L,
-                        "targetUsername" to (queue.getString("targetUsername") ?: targetName.take(100))
+                        "targetUsername" to (
+                                if (queue.exists()) {
+                                    queue.getString("targetUsername").orEmpty()
+                                } else {
+                                    targetName.trim().take(100)
+                                }
+                                )
                     )
                 )
 
@@ -283,8 +289,7 @@ class Reporting {
                 // A retried completed decision must not suspend twice.
                 if (!previousReview.exists()) {
                     check(
-                        queue.exists() && queue.getString("caseId") == caseId
-                    ) {
+                        queue.exists() && queue.getString("caseId") == caseId) {
                         "This case has already closed. Refresh the queue."
                     }
 
@@ -294,7 +299,24 @@ class Reporting {
                         "This case has no reports."
                     }
 
-                    val count = moderation.getLong("violationCount") ?: 0L
+                    val previousIncidentId = moderation.getString("incidentId")
+
+                    val previousAppealAccepted = if (!previousIncidentId.isNullOrBlank()) {
+                        val appealRef = db.collection("accountAppeals")
+                            .document(targetUid)
+                            .collection("incidents")
+                            .document(previousIncidentId)
+
+                        transaction.get(appealRef).getString("status") == "ACCEPTED"
+                    } else {
+                        false
+                    }
+
+                    val count = if (previousAppealAccepted) {
+                        0L
+                    } else {
+                        moderation.getLong("violationCount") ?: 0L
+                    }
 
                     check(!confirmViolation || count == expectedCount) {
                         "The account changed. Review it again."
@@ -443,101 +465,63 @@ class Reporting {
                     listener?.remove()
                 }
             }
-
             DisposableEffect(authorized) {
                 var active = true
+                var reportsReady = false
+                var moderatorsReady = false
+                var reportQueues = emptyList<DocumentSnapshot>()
+                var moderatorIds = emptySet<String>()
+
                 queues = emptyList()
                 loading = authorized
 
-                val listener = if (authorized) {
-                    db.collection("reportQueues")
+                fun updateQueue() {
+                    if (!active || !reportsReady || !moderatorsReady) return
+
+                    queues = reportQueues.filter { it.id !in moderatorIds }
+
+                    if (selectedCase?.id in moderatorIds) {
+                        selectedCase = null
+                        error = null
+                    }
+
+                    loading = false
+                }
+
+                val listeners = mutableListOf<ListenerRegistration>()
+
+                if (authorized) {
+                    listeners += db.collection("moderators")
+                        .addSnapshotListener { snapshot, failure ->
+                            if (active) {
+                                if (failure != null) {
+                                    queues = emptyList()
+                                    loading = false
+                                    error = failure.localizedMessage
+                                } else {
+                                    moderatorIds = snapshot?.documents
+                                        .orEmpty()
+                                        .map { it.id }
+                                        .toSet()
+
+                                    moderatorsReady = true
+                                    updateQueue()
+                                }
+                            }
+                        }
+
+                    listeners += db.collection("reportQueues")
                         .whereGreaterThanOrEqualTo("reportCount", 1L)
                         .addSnapshotListener { snapshot, failure ->
                             if (active) {
-                                loading = false
-
                                 if (failure != null) {
+                                    queues = emptyList()
+                                    loading = false
                                     error = failure.localizedMessage
                                 } else {
-                                    queues = snapshot?.documents.orEmpty()
-                                }
-                            }
-                        }
-                } else {
-                    null
-                }
-
-                onDispose {
-                    active = false
-                    listener?.remove()
-                }
-            }
-
-            DisposableEffect(
-                selectedCase?.id,
-                selectedCase?.getString("caseId"),
-                authorized
-            ) {
-                var active = true
-                detailsLoaded = false
-                reportsLoaded = false
-                reports = emptyList()
-                history = emptyList()
-                moderation = null
-                reason = ""
-                decisionDialog = null
-                permanentBanRequested = false
-
-                val selected = selectedCase
-                val caseId = selected?.getString("caseId")
-                val listeners = mutableListOf<ListenerRegistration>()
-
-                if (authorized && selected != null && caseId != null) {
-                    val queueRef = db.collection("reportQueues")
-                        .document(selected.id)
-
-                    listeners += queueRef
-                        .collection("rounds").document(caseId)
-                        .collection("reports")
-                        .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, failure ->
-                            if (active) {
-                                reportsLoaded = failure == null &&
-                                        snapshot != null &&
-                                        !snapshot.metadata.isFromCache
-
-                                if (failure != null) {
-                                    error = failure.localizedMessage
-                                } else {
-                                    reports = snapshot?.documents.orEmpty()
-                                }
-                            }
-                        }
-
-                    listeners += db.collection("accountModeration")
-                        .document(selected.id)
-                        .addSnapshotListener(MetadataChanges.INCLUDE) { document, failure ->
-                            if (active) {
-                                detailsLoaded = failure == null &&
-                                        document != null &&
-                                        !document.metadata.isFromCache
-
-                                moderation = document
-
-                                if (failure != null) {
-                                    error = failure.localizedMessage
-                                }
-                            }
-                        }
-
-                    listeners += queueRef.collection("reviews")
-                        .orderBy("createdAt", Query.Direction.DESCENDING)
-                        .limit(10)
-                        .addSnapshotListener { snapshot, failure ->
-                            if (active) {
-                                if (failure != null) {
-                                    error = failure.localizedMessage
-                                } else {
-                                    history = snapshot?.documents.orEmpty()
+                                    reportQueues = snapshot?.documents.orEmpty()
+                                    reportsReady = true
+                                    updateQueue()
                                 }
                             }
                         }
@@ -549,10 +533,58 @@ class Reporting {
                 }
             }
 
-            val count = moderation?.getLong("violationCount") ?: 0L
+            val selectedTargetUid = selectedCase?.id
+            val currentIncidentId = moderation?.getString("incidentId")
+
+            var appealStatus by remember(selectedTargetUid, currentIncidentId) {
+                mutableStateOf<String?>(null)
+            }
+
+            DisposableEffect(selectedTargetUid, currentIncidentId, authorized) {
+                var active = true
+
+                val listener = if (
+                    authorized &&
+                    selectedTargetUid != null &&
+                    !currentIncidentId.isNullOrBlank()
+                ) {
+                    db.collection("accountAppeals")
+                        .document(selectedTargetUid)
+                        .collection("incidents")
+                        .document(currentIncidentId)
+                        .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, failure ->
+                            if (active) {
+                                if (failure != null) {
+                                    appealStatus = null
+                                    error = failure.localizedMessage
+                                } else if (
+                                    snapshot != null &&
+                                    !snapshot.metadata.isFromCache
+                                ) {
+                                    appealStatus = snapshot.getString("status") ?: "NONE"
+                                }
+                            }
+                        }
+                } else {
+                    appealStatus = "NONE"
+                    null
+                }
+
+                onDispose {
+                    active = false
+                    listener?.remove()
+                }
+            }
+
+            val count = if (appealStatus == "ACCEPTED") {
+                0L
+            } else {
+                moderation?.getLong("violationCount") ?: 0L
+            }
             val ready = authorized &&
                     !busy &&
                     detailsLoaded &&
+                    appealStatus != null &&
                     reportsLoaded &&
                     reports.isNotEmpty() &&
                     reason.trim().length in 10..1000
@@ -631,8 +663,9 @@ class Reporting {
                             Text("Back to queue")
                         }
 
-                        Text(
-                            "Account: " + selected.getString("targetUsername").orEmpty()
+                        ModerationUserName(
+                            uid = selected.id,
+                            label = "Account"
                         )
 
                         Text(
