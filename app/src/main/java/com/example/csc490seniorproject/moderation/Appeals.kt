@@ -338,6 +338,11 @@ class Appeals {
                                 style = MaterialTheme.typography.titleMedium
                             )
 
+                            ModerationUserName(
+                                uid = appeal.getString("uid").orEmpty(),
+                                label = "Account"
+                            )
+
                             Text(appeal.getString("reason").orEmpty())
 
                             Row(
