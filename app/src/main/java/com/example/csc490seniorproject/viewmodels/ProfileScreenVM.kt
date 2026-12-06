@@ -17,6 +17,8 @@ import kotlin.text.get
 import android.net.Uri
 import com.google.firebase.storage.FirebaseStorage
 private var profileDetailsGeneration = 0
+private var profileLoadGeneration = 0
+
 enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
 
  class ProfileScreenVM(application: Application) : AndroidViewModel(application) {
@@ -144,31 +146,36 @@ enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
 
     // Call once when ProfileScreen loads.
     fun loadProfile(username: String, currentUid: String?) {
-        accountUsername = username
+        profileLoadGeneration++
+        val generation = profileLoadGeneration
+
         profileLocked = null
         profileBlocked = false
         isBlockedByMe = false
         hasBlockedMe = false
 
         resolveUid(username) { uid ->
+            if (generation != profileLoadGeneration) return@resolveUid
+            accountUsername = username
             profileUid = uid
 
             fun proceed() {
                 checkProfileLock(username, currentUid, uid) { locked, private ->
+                    if (generation != profileLoadGeneration) return@checkProfileLock
                     profileLocked = locked
                     isPrivate = private
 
                     if (!locked) {
-                        getSongs(uid)
-                        getFriends(uid)
+                        getSongs(uid, generation)
+                        getFriends(uid, generation)
                     } else {
                         songsList.clear()
                         friendsList.clear()
                     }
 
                     if (currentUid != null) {
-                        if (currentUid == uid) getIncomingRequests(currentUid)
-                        else checkFriendStatus(currentUid, uid)
+                        if (currentUid == uid) getIncomingRequests(currentUid, generation)
+                        else checkFriendStatus(currentUid, uid, generation)
                     }
                 }
             }
@@ -179,6 +186,7 @@ enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
             }
 
             checkBlockStatus(currentUid, uid) { blockedByMe, blockedMe ->
+                if (generation != profileLoadGeneration) return@checkBlockStatus
                 isBlockedByMe = blockedByMe
                 hasBlockedMe = blockedMe
 
@@ -223,90 +231,100 @@ enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
             }
     }
 
-    fun getSongs(uid: String) {
-        db.collection("users").document(uid).get()
-            .addOnSuccessListener { document ->
-                if (document.exists()) {
-                    songsList.clear()
-                    val songs = document.get("songs") as? List<String> ?: emptyList()
-                    for (songId in songs) {
-                        db.collection("songs").document(songId).get()
-                            .addOnSuccessListener { songDocument ->
-                                if (songDocument.exists()) {
-                                    songsList.add(Song(
-                                        id = songId,
-                                        name = songDocument.getString("name") ?: "",
-                                        rating = songDocument.getDouble("rating") ?: 0.0
-                                    ))
-                                }
-                            }
-                    }
-                }
-            }
-    }
+     fun getSongs(uid: String, generation: Int = profileLoadGeneration) {
+         db.collection("users").document(uid).get()
+             .addOnSuccessListener { document ->
+                 if (generation != profileLoadGeneration) return@addOnSuccessListener
 
-    fun getFriends(uid: String) {
+                 if (document.exists()) {
+                     songsList.clear()
+                     val songs = document.get("songs") as? List<String> ?: emptyList()
+                     for (songId in songs) {
+                         db.collection("songs").document(songId).get()
+                             .addOnSuccessListener { songDocument ->
+                                 if (generation != profileLoadGeneration) return@addOnSuccessListener
+                                 if (songDocument.exists()) {
+                                     songsList.add(Song(
+                                         id = songId,
+                                         name = songDocument.getString("name") ?: "",
+                                         rating = songDocument.getDouble("rating") ?: 0.0
+                                     ))
+                                 }
+                             }
+                     }
+                 }
+             }
+     }
 
-        println("friends: getFriends() called with uid = $uid")
-        friendsList.clear()
+     fun getFriends(uid: String, generation: Int = profileLoadGeneration) {
 
-        db.collection("users").document(uid).collection("friends").get()
-            .addOnSuccessListener { snapshot ->
-                val friendUids = snapshot.documents.map { it.id }
+         println("friends: getFriends() called with uid = $uid")
+         friendsList.clear()
 
-                println("friends: Found ${friendUids.size} friend UIDs")
-                println("friends: Friend UIDs = $friendUids")
+         db.collection("users").document(uid).collection("friends").get()
+             .addOnSuccessListener { snapshot ->
+                 if (generation != profileLoadGeneration) return@addOnSuccessListener
 
-                for (friendUid in friendUids) {
-                    println("friends: Loading friend UID = $friendUid")
+                 val friendUids = snapshot.documents.map { it.id }
 
-                    db.collection("users").document(friendUid).get()
-                        .addOnSuccessListener { friendDocument ->
-                            if (friendDocument.exists()) {
-                                val friend = User(
-                                    username = friendDocument.getString("username") ?: "",
-                                    first_name = friendDocument.getString("first_name") ?: "",
-                                    last_name = friendDocument.getString("last_name") ?: "",
-                                    privacy = friendDocument.getBoolean("privacy") ?: false,
-                                    DoB = friendDocument.getString("dob") ?: "",
-                                    email = friendDocument.getString("email") ?: "",
-                                    songs = arrayListOf(),
-                                    friends = arrayListOf(),
-                                    uid = friendUid
-                                )
+                 println("friends: Found ${friendUids.size} friend UIDs")
+                 println("friends: Friend UIDs = $friendUids")
 
-                                friendsList.add(friend)
+                 for (friendUid in friendUids) {
+                     println("friends: Loading friend UID = $friendUid")
 
-                                println("friends: Added ${friend.username}")
-                                println("friends: Current friendsList size = ${friendsList.size}")
-                            } else {
-                                println("friends: User document not found for UID = $friendUid")
-                            }
-                        }
-                        .addOnFailureListener { e ->
-                            println("friends: Failed to load $friendUid: ${e.message}")
-                        }
-                }
-            }
-            .addOnFailureListener { e ->
-                println("friends: Failed to load user's friends: ${e.message}")
-            }
-    }
+                     db.collection("users").document(friendUid).get()
+                         .addOnSuccessListener { friendDocument ->
+                             if (generation != profileLoadGeneration) return@addOnSuccessListener
 
-    fun checkFriendStatus(myUid: String, otherUid: String) {
-        db.collection("users").document(myUid).collection("friends").document(otherUid).get()
-            .addOnSuccessListener { friendDoc ->
-                if (friendDoc.exists()) { friendStatus = FriendStatus.FRIENDS; return@addOnSuccessListener }
-                db.collection("users").document(otherUid).collection("friendRequests").document(myUid).get()
-                    .addOnSuccessListener { sentDoc ->
-                        if (sentDoc.exists()) { friendStatus = FriendStatus.REQUEST_SENT; return@addOnSuccessListener }
-                        db.collection("users").document(myUid).collection("friendRequests").document(otherUid).get()
-                            .addOnSuccessListener { receivedDoc ->
-                                friendStatus = if (receivedDoc.exists()) FriendStatus.REQUEST_RECEIVED else FriendStatus.NONE
-                            }
-                    }
-            }
-    }
+                             if (friendDocument.exists()) {
+                                 val friend = User(
+                                     username = friendDocument.getString("username") ?: "",
+                                     first_name = friendDocument.getString("first_name") ?: "",
+                                     last_name = friendDocument.getString("last_name") ?: "",
+                                     privacy = friendDocument.getBoolean("privacy") ?: false,
+                                     DoB = friendDocument.getString("dob") ?: "",
+                                     email = friendDocument.getString("email") ?: "",
+                                     songs = arrayListOf(),
+                                     friends = arrayListOf(),
+                                     uid = friendUid
+                                 )
+
+                                 friendsList.add(friend)
+
+                                 println("friends: Added ${friend.username}")
+                                 println("friends: Current friendsList size = ${friendsList.size}")
+                             } else {
+                                 println("friends: User document not found for UID = $friendUid")
+                             }
+                         }
+                         .addOnFailureListener { e ->
+                             println("friends: Failed to load $friendUid: ${e.message}")
+                         }
+                 }
+             }
+             .addOnFailureListener { e ->
+                 println("friends: Failed to load user's friends: ${e.message}")
+             }
+     }
+
+     fun checkFriendStatus(myUid: String, otherUid: String, generation: Int = profileLoadGeneration) {
+         db.collection("users").document(myUid).collection("friends").document(otherUid).get()
+             .addOnSuccessListener { friendDoc ->
+                 if (generation != profileLoadGeneration) return@addOnSuccessListener
+                 if (friendDoc.exists()) { friendStatus = FriendStatus.FRIENDS; return@addOnSuccessListener }
+                 db.collection("users").document(otherUid).collection("friendRequests").document(myUid).get()
+                     .addOnSuccessListener { sentDoc ->
+                         if (generation != profileLoadGeneration) return@addOnSuccessListener
+                         if (sentDoc.exists()) { friendStatus = FriendStatus.REQUEST_SENT; return@addOnSuccessListener }
+                         db.collection("users").document(myUid).collection("friendRequests").document(otherUid).get()
+                             .addOnSuccessListener { receivedDoc ->
+                                 if (generation != profileLoadGeneration) return@addOnSuccessListener
+                                 friendStatus = if (receivedDoc.exists()) FriendStatus.REQUEST_RECEIVED else FriendStatus.NONE
+                             }
+                     }
+             }
+     }
     fun getFriendPfp(username: String, onResult: (String) -> Unit) {
         db.collection("usernames")
             .document(username.lowercase())
@@ -370,31 +388,33 @@ enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
             .addOnFailureListener { e -> println("FIREBASE: declineFriendRequest failed: $e") }
     }
 
-    fun getIncomingRequests(myUid: String) {
-        incomingRequests.clear()
-        db.collection("users").document(myUid).collection("friendRequests").get()
-            .addOnSuccessListener { snapshot ->
-                for (doc in snapshot.documents) {
-                    val requesterUid = doc.id
-                    db.collection("users").document(requesterUid).get()
-                        .addOnSuccessListener { userDoc ->
-                            if (userDoc.exists()) {
-                                incomingRequests.add(User(
-                                    username = userDoc.getString("username") ?: "",
-                                    first_name = userDoc.getString("first_name") ?: "",
-                                    last_name = userDoc.getString("last_name") ?: "",
-                                    privacy = userDoc.getBoolean("privacy") ?: false,
-                                    DoB = userDoc.getString("dob") ?: "",
-                                    email = userDoc.getString("email") ?: "",
-                                    songs = arrayListOf(),
-                                    friends = arrayListOf(),
-                                    uid = requesterUid
-                                ))
-                            }
-                        }
-                }
-            }
-    }
+     fun getIncomingRequests(myUid: String, generation: Int = profileLoadGeneration) {
+         incomingRequests.clear()
+         db.collection("users").document(myUid).collection("friendRequests").get()
+             .addOnSuccessListener { snapshot ->
+                 if (generation != profileLoadGeneration) return@addOnSuccessListener
+                 for (doc in snapshot.documents) {
+                     val requesterUid = doc.id
+                     db.collection("users").document(requesterUid).get()
+                         .addOnSuccessListener { userDoc ->
+                             if (generation != profileLoadGeneration) return@addOnSuccessListener
+                             if (userDoc.exists()) {
+                                 incomingRequests.add(User(
+                                     username = userDoc.getString("username") ?: "",
+                                     first_name = userDoc.getString("first_name") ?: "",
+                                     last_name = userDoc.getString("last_name") ?: "",
+                                     privacy = userDoc.getBoolean("privacy") ?: false,
+                                     DoB = userDoc.getString("dob") ?: "",
+                                     email = userDoc.getString("email") ?: "",
+                                     songs = arrayListOf(),
+                                     friends = arrayListOf(),
+                                     uid = requesterUid
+                                 ))
+                             }
+                         }
+                 }
+             }
+     }
      fun getSongPfp(songId: String, onResult: (String) -> Unit) {
          FirebaseStorage.getInstance(
              "gs://senior-project-13e67.firebasestorage.app"
@@ -518,6 +538,9 @@ enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
                          }
                  } else {
                      println("FIREBASE: User document does not exist for UID = $myUid")
+                     profileUsername = ""
+                     aboutMe = ""
+                     profilePictureUrl = ""
                      onLoaded()
                  }
              }
@@ -525,6 +548,9 @@ enum class FriendStatus { NONE, REQUEST_SENT, REQUEST_RECEIVED, FRIENDS }
                  if (generation != profileDetailsGeneration) return@addOnFailureListener
                  println("FIREBASE: Failed to get profile details: ${e.message}")
                  e.printStackTrace()
+                 profileUsername = ""
+                 aboutMe = ""
+                 profilePictureUrl = ""
                  onLoaded()
              }
      }

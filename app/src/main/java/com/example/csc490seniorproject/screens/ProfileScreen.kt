@@ -168,7 +168,8 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
             }
         }
     }
-    val profileUid = profileID ?: viewModel.profileUid
+    val profileUid = profileID
+        ?: viewModel.profileUid.takeIf { viewModel.accountUsername == username }
 
     LaunchedEffect(username, currentUid) {
         viewModel.loadProfile(username, currentUid)
@@ -179,7 +180,7 @@ fun ProfileScreen(viewModel: ProfileScreenVM, navController: NavController, user
 
         viewModel.getProfileDetails(uid) {
             aboutMe = viewModel.aboutMe
-            editableUsername = viewModel.profileUsername
+            editableUsername = viewModel.profileUsername.ifBlank { username }
 
             profilePictureUri =
                 viewModel.profilePictureUrl

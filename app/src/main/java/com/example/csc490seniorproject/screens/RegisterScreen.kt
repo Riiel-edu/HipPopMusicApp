@@ -48,6 +48,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 
@@ -256,7 +258,13 @@ fun RegisterScreen ( onRegistrationSuccess: (String) -> Unit, onLoginClick: () -
                                     username = username,
                                     ageGroup = ageGroup,
                                     birthDate = birth.toString(),
-                                    onSuccess = { onRegistrationSuccess(username) },
+                                    onSuccess = {
+                                        FirebaseFirestore.getInstance()
+                                            .collection("users")
+                                            .document(user.uid)
+                                            .set(mapOf("hasSeenTutorial" to false), SetOptions.merge())
+                                        onRegistrationSuccess(username)
+                                    },
                                     onUsernameTaken = {
                                         errorMessage = "That username is already taken. Please choose another."
                                         user.delete()

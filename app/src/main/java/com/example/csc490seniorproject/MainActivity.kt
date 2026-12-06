@@ -113,7 +113,8 @@ class MainActivity : ComponentActivity() {
 
                 ModerationGate(
                     lifecycle = this@MainActivity.lifecycle,
-                    bypass = currentRoute == "RegisterScreen"
+                    bypass = currentRoute == "RegisterScreen" ||
+                            currentRoute?.startsWith("TutorialScreen") == true
                 ) {
 
                     Scaffold(

@@ -48,6 +48,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.example.csc490seniorproject.screens.ChatBox
 import com.example.csc490seniorproject.moderation.Moderation.Companion.ModeratorScreen
 import com.example.csc490seniorproject.screens.TutorialScreen
+import com.google.firebase.firestore.SetOptions
+
 @Composable
 fun Nav(navController: NavHostController, modifier: Modifier) {
 
@@ -115,9 +117,10 @@ fun Nav(navController: NavHostController, modifier: Modifier) {
         composable(route = "RegisterScreen") {
             RegisterScreen(
                 onRegistrationSuccess = { username ->
+                    println("NAV: onRegistrationSuccess fired, username=$username")
                     currentUsername = username
 
-                    navController.navigate("LandingScreen") {
+                    navController.navigate("TutorialScreen?firstLaunch=true") {
                         popUpTo("LoginScreen") {
                             inclusive = true
                         }
@@ -220,10 +223,37 @@ fun Nav(navController: NavHostController, modifier: Modifier) {
             )
         }
 
-        composable(route = "TutorialScreen") {
+        composable(
+            route = "TutorialScreen?firstLaunch={firstLaunch}",
+            arguments = listOf(
+                navArgument("firstLaunch") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { entry ->
+            val firstLaunch = entry.arguments?.getBoolean("firstLaunch") ?: false
+
             TutorialScreen(
                 onFinish = {
-                    navController.popBackStack()
+                    if (firstLaunch) {
+                        val uid = FirebaseAuth.getInstance().currentUser?.uid
+                        if (uid != null) {
+                            FirebaseFirestore.getInstance()
+                                .collection("users")
+                                .document(uid)
+                                .set(mapOf("hasSeenTutorial" to true), SetOptions.merge())
+                        }
+
+                        navController.navigate("LandingScreen") {
+                            popUpTo("TutorialScreen?firstLaunch={firstLaunch}") {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    } else {
+                        navController.popBackStack()
+                    }
                 }
             )
         }

@@ -1,5 +1,10 @@
 package com.example.csc490seniorproject.screens
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,14 +13,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,11 +32,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -42,17 +47,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.csc490seniorproject.R
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 
 data class ArrowSpec(
     val xFraction: Float,
@@ -77,7 +71,7 @@ val tutorialSteps = listOf(
         title = "Search",
         description = "Search for songs or users here, use Filter to narrow your results, then tap More details on any song.",
         imageRes = R.drawable.tutorial_search,
-        arrow = ArrowSpec(xFraction = 0.87f, yFraction = 0.06f)
+        arrow = ArrowSpec(xFraction = 0.87f, yFraction = 0.12f)
     ),
     TutorialStep(
         title = "Song Details",
@@ -88,13 +82,13 @@ val tutorialSteps = listOf(
         title = "Song Visibility",
         description = "Mark songs Public, Friends Only, or Private to control who can see them.",
         imageRes = R.drawable.tutorial_my_songs,
-        arrow = ArrowSpec(xFraction = 0.8f, yFraction = 0.23f)
+        arrow = ArrowSpec(xFraction = 0.8f, yFraction = 0.2f)
     ),
     TutorialStep(
         title = "Collaborate",
         description = "Start or join a collaboration session to make a song with a friend.",
         imageRes = R.drawable.tutorial_my_songs,
-        arrow = ArrowSpec(xFraction = 0.49f, yFraction = 0.82f, rotationDegrees = 90f)
+        arrow = ArrowSpec(xFraction = 0.55f, yFraction = 0.82f, rotationDegrees = 90f)
     ),
     TutorialStep(
         title = "Instruments & Tempo",
@@ -117,7 +111,7 @@ val tutorialSteps = listOf(
         title = "Place Notes & Test Play",
         description = "Tap the grid to place your notes, then use Test Play to try it out before saving.",
         imageRes = R.drawable.tutorial_beatmap_editor,
-        arrow = ArrowSpec(xFraction = 0.81f, yFraction = 0.20f, rotationDegrees = 0f)
+        arrow = ArrowSpec(xFraction = 0.81f, yFraction = 0.17f, rotationDegrees = 0f)
     ),
     TutorialStep(
         title = "Messages",
@@ -128,7 +122,7 @@ val tutorialSteps = listOf(
         title = "Duels & Collabs",
         description = "Accept a Collab invite to build a song together, or accept a Duel to play the same song map as a friend and see who gets the better score.",
         imageRes = R.drawable.tutorial_duel_collab,
-        arrow = ArrowSpec(xFraction = 0.90f, yFraction = 0.20f, rotationDegrees = 0f)
+        arrow = ArrowSpec(xFraction = 0.90f, yFraction = 0.13f)
     ),
     TutorialStep(
         title = "Profile",
@@ -176,7 +170,7 @@ private fun ScreenshotWithArrow(
             )
 
             if (arrow != null) {
-                val arrowIconSize = 35.dp
+                val arrowIconSize = 56.dp
                 val infiniteTransition = rememberInfiniteTransition(label = "arrowPulse")
                 val pulseScale by infiniteTransition.animateFloat(
                     initialValue = 1f,
