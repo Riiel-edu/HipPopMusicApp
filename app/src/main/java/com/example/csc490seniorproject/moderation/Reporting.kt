@@ -246,7 +246,8 @@ class Reporting {
             confirmViolation: Boolean,
             reason: String,
             onDone: (String?) -> Unit,
-            permanentBan: Boolean = false
+            permanentBan: Boolean = false,
+            warnUser: Boolean = false
         ) {
             val moderatorUid = FirebaseAuth.getInstance().currentUser?.uid
 
@@ -272,6 +273,8 @@ class Reporting {
             val moderationRef = db.collection("accountModeration").document(targetUid)
 
             val auditRef = moderationRef.collection("violations").document(caseId)
+            val warningRef = db.collection("users").document(targetUid)
+                .collection("warnings").document(caseId)
 
             val nextCaseId = UUID.randomUUID().toString()
 
@@ -350,6 +353,19 @@ class Reporting {
                             "targetUsername" to queue.getString("targetUsername").orEmpty()
                         )
                     )
+
+                    if (warnUser && !confirmViolation) {
+                        transaction.set(
+                            warningRef,
+                            mapOf(
+                                "caseId" to caseId,
+                                "message" to reason.trim(),
+                                "moderatorId" to moderatorUid,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "read" to false
+                            )
+                        )
+                    }
 
                     if (confirmViolation) {
                         // Existing account gate treats 4 as permanently banned.
@@ -437,6 +453,7 @@ class Reporting {
                 mutableStateOf<Boolean?>(null)
             }
             var permanentBanRequested by remember { mutableStateOf(false) }
+            var warnRequested by remember { mutableStateOf(false) }
             var confirmedCount by remember { mutableStateOf(0L) }
 
             DisposableEffect(moderatorUid) {
@@ -535,6 +552,66 @@ class Reporting {
 
             val selectedTargetUid = selectedCase?.id
             val currentIncidentId = moderation?.getString("incidentId")
+
+            val selectedId = selectedCase?.id
+            val selectedCaseId = selectedCase?.getString("caseId")
+
+            DisposableEffect(selectedId, selectedCaseId, authorized) {
+                var active = true
+
+                reports = emptyList()
+                history = emptyList()
+                moderation = null
+                reportsLoaded = false
+                detailsLoaded = false
+
+                val listeners = mutableListOf<ListenerRegistration>()
+
+                if (authorized && selectedId != null && selectedCaseId != null) {
+                    // Reports for the current case
+                    listeners += db.collection("reportQueues").document(selectedId)
+                        .collection("rounds").document(selectedCaseId)
+                        .collection("reports")
+                        .addSnapshotListener { snapshot, failure ->
+                            if (!active) return@addSnapshotListener
+                            if (failure != null) {
+                                error = failure.localizedMessage
+                            } else {
+                                reports = snapshot?.documents.orEmpty()
+                                reportsLoaded = true
+                            }
+                        }
+
+                    // Previous reviews of this account
+                    listeners += db.collection("reportQueues").document(selectedId)
+                        .collection("reviews")
+                        .addSnapshotListener { snapshot, failure ->
+                            if (!active) return@addSnapshotListener
+                            if (failure != null) {
+                                error = failure.localizedMessage
+                            } else {
+                                history = snapshot?.documents.orEmpty()
+                            }
+                        }
+
+                    // Current suspension record (may not exist yet)
+                    listeners += db.collection("accountModeration").document(selectedId)
+                        .addSnapshotListener { snapshot, failure ->
+                            if (!active) return@addSnapshotListener
+                            if (failure != null) {
+                                error = failure.localizedMessage
+                            } else {
+                                moderation = snapshot?.takeIf { it.exists() }
+                                detailsLoaded = true
+                            }
+                        }
+                }
+
+                onDispose {
+                    active = false
+                    listeners.forEach { it.remove() }
+                }
+            }
 
             var appealStatus by remember(selectedTargetUid, currentIncidentId) {
                 mutableStateOf<String?>(null)
@@ -715,9 +792,23 @@ class Reporting {
                         )
 
                         Button(
+                            enabled = ready,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                warnRequested = true
+                                permanentBanRequested = false
+                                confirmedCount = count
+                                decisionDialog = false   // false = no suspension
+                            }
+                        ) {
+                            Text("Warn user (closes case, no suspension)")
+                        }
+
+                        Button(
                             enabled = ready && count < 4L,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                warnRequested = false
                                 permanentBanRequested = false
                                 confirmedCount = count
                                 decisionDialog = true
@@ -740,6 +831,7 @@ class Reporting {
                                 contentColor = MaterialTheme.colorScheme.onError
                             ),
                             onClick = {
+                                warnRequested = false
                                 permanentBanRequested = true
                                 confirmedCount = count
                                 decisionDialog = true
@@ -752,6 +844,7 @@ class Reporting {
                             enabled = ready,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
+                                warnRequested = false
                                 permanentBanRequested = false
                                 confirmedCount = count
                                 decisionDialog = false
@@ -781,11 +874,15 @@ class Reporting {
 
                 AlertDialog(
                     onDismissRequest = {
-                        if (!busy) decisionDialog = null
+                        if (!busy) {
+                            decisionDialog = null
+                            warnRequested = false
+                        }
                     },
                     title = {
                         Text(
                             when {
+                                !confirmViolation && warnRequested -> "Send warning and close case?"
                                 !confirmViolation -> "Dismiss this case?"
                                 willBan -> "Permanently ban this account?"
                                 else -> "Suspend this account for 15 days?"
@@ -794,8 +891,13 @@ class Reporting {
                     },
                     text = {
                         Text(
-                            reason.trim() + "\n\nThis closes the current case. Its reports " +
-                                    "will not count toward another decision."
+                            buildString {
+                                append(reason.trim())
+                                if (warnRequested) {
+                                    append("\n\nThis text will be sent to the user as a warning. No suspension is applied.")
+                                }
+                                append("\n\nThis closes the current case. Its reports will not count toward another decision.")
+                            }
                         )
                     },
                     confirmButton = {
@@ -816,9 +918,11 @@ class Reporting {
                                         confirmViolation = confirmViolation,
                                         reason = reason,
                                         permanentBan = permanentBanRequested,
+                                        warnUser = warnRequested,
                                         onDone = { failure ->
                                             busy = false
                                             decisionDialog = null
+                                            warnRequested = false
 
                                             if (failure == null) {
                                                 selectedCase = null
@@ -837,7 +941,10 @@ class Reporting {
                     dismissButton = {
                         TextButton(
                             enabled = !busy,
-                            onClick = { decisionDialog = null }
+                            onClick = {
+                                decisionDialog = null
+                                warnRequested = false
+                            }
                         ) {
                             Text("Cancel")
                         }

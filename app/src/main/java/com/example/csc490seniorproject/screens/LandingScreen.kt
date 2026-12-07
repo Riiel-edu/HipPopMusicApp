@@ -80,6 +80,7 @@ import com.example.csc490seniorproject.moderation.ModerationUserName
 
 @Composable
 fun LandingScreen(viewModel: LandingScreenVM, navController: NavController, username: String) {
+    WarningDialogHost()
 
     val fredoka = FontFamily(Font(R.font.fredoka_medium, FontWeight.Normal))
 
