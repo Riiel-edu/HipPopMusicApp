@@ -45,5 +45,24 @@ For the Emulator:
 3. Create a Medium Phone for the best experience
 4. Run the App and you are good to go
 
+### Logging in, Registering and Notable Accounts
+
+On your first time using the app you will be greeted with the login screen, but on subsequent uses you will already be logged in to the last used account. To log out just click on the settings icon in the top right and scroll all the way down.
+
+When you register a new account you will either be part of the kids, or adult pool. Kid accounts cannot see anything form adult accounts and vice versa.
+
+Notable accounts: 
+TEST123, email: test123@email.com, password: TEST123. Has the uploaded songs on this account. Avoid hitting this account when testing moderator features
+TEST789, email: test789@email.com, password: TEST789. Moderator account.
+
+### Searching and Friends
+
+### Making Songs and Beatmaps
+
+### Playing the Game
+
+### Multiplayer
+
 ## Contributors
 
+Rivera, Nathaniel
