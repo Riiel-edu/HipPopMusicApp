@@ -57,9 +57,16 @@ TEST789, email: test789@email.com, password: TEST789. Moderator account.
 
 ### Searching and Friends
 
-### Making Songs and Beatmaps
+### Making, and Publishing Songs and Beatmaps
+
+To create a new song:
+1. Go to the MySongs tab on the bottom bar
+2. Click the FAB in the bottom right
+3. You will get a pop up to create the details of your song, or choose to start from a template
 
 ### Playing the Game
+
+If a song has both a music portion and beatmap portion you can play it in the form of a game. Simply click play and you will be presented with the game screen. Try and click the notes when they overlap with white circles as best as you can. For the blue notes tap the bottom of the screen, and for the purple ones hold as long as they persist. After completion you will receive a score, and will be placed on the songs leaderboard. Have fun!
 
 ### Multiplayer
 
