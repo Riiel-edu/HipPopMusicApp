@@ -70,6 +70,8 @@ If a song has both a music portion and beatmap portion you can play it in the fo
 
 ### Multiplayer
 
+## Gallery
+
 ## Contributors
 
 Rivera, Nathaniel
