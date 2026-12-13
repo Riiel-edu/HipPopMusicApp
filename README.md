@@ -4,6 +4,7 @@
 
 - [Introduction](#introduction)
 - [How to Use](#how-to-use)
+- [Gallery](#gallery)
 - [Contributors](#contributors)
 
 ## Introduction
@@ -69,6 +70,10 @@ To create a new song:
 If a song has both a music portion and beatmap portion you can play it in the form of a game. Simply click play and you will be presented with the game screen. Try and click the notes when they overlap with white circles as best as you can. For the blue notes tap the bottom of the screen, and for the purple ones hold as long as they persist. After completion you will receive a score, and will be placed on the songs leaderboard. Have fun!
 
 ### Multiplayer
+
+To set up a multiplayer session both players need to be friended to one another and have a active chat box between the two. Once both of these criteria are met by clicking the controller icon in the top right of the chat box, the user receive a pop up allowing them to choose between Collab and Duel. If the user chooses either they will be given the choice to choose a song on their MySongs list to use in the duel/collab. After selecting the other user will receive the option to accept, or reject, starting up the multiplayer session immediately after they say yes.
+
+Additionally for collab sessions the user can go directly to editing their song and start up the multiplayer session there. However the caveat for this is the other user must be given the generated collaboration code to join.
 
 ## Gallery
 
