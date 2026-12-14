@@ -13,6 +13,13 @@ HipPop is a music application where users and able to make, and listen to users 
 
 ## How to Use
 
+1. **Set Up:** Clone the repository, configure Firebase, and run the app using Android Studio on an emulator or Android device.
+2. **Register/Login:** Create an account or log in. Users are assigned to either the Kids or Adult group.
+3. **Find Friends:** Search for users, send friend requests, and chat.
+4. **Create Songs:** Use the MySongs tab to create songs and beatmaps from scratch or templates.
+5. **Play:** Play songs with beatmaps, earn scores, and compete on leaderboards.
+6. **Multiplayer:** Challenge friends in Duels or collaborate on songs.
+
 ### Setting Up
 
 There are two ways to set up HipPop to use which depends on if you have an Android device vs. just using Android Studio Emulator. 
