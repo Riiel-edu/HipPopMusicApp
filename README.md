@@ -594,7 +594,6 @@ Check the latest moderation decision and the appeal status. An accepted appeal r
 
 ## Gallery
 
-Screenshots can be added here to demonstrate:
 <img width="274" height="616" alt="Screenshot 2026-12-15 at 6 28 42 PM" src="https://github.com/user-attachments/assets/e8ab44e5-df4a-405f-8864-b54c9ac3d02f" />
 <img width="274" height="616" alt="Screenshot 2026-12-15 at 6 28 07 PM" src="https://github.com/user-attachments/assets/c5df834c-9ccc-4b14-8e20-5dbc099332d4" />
 <img width="274" height="616" alt="Screenshot 2026-12-15 at 6 27 37 PM" src="https://github.com/user-attachments/assets/2461983a-7dc0-4e78-9d3a-0e7a738149c6" />
