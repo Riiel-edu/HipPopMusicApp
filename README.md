@@ -600,6 +600,9 @@ Check the latest moderation decision and the appeal status. An accepted appeal r
 <img width="274" height="616" alt="Screenshot 2026-12-15 at 6 27 32 PM" src="https://github.com/user-attachments/assets/fefa2da6-869d-47c1-936d-d71a40a77e20" />
 <img width="274" height="616" alt="Screenshot 2026-12-15 at 6 27 15 PM" src="https://github.com/user-attachments/assets/714de71a-154b-4637-97a8-e199782ef9a4" />
 <img width="274" height="616" alt="Screenshot 2026-12-15 at 6 26 49 PM" src="https://github.com/user-attachments/assets/775a0dd1-88be-4f0d-b832-4f3401c6cd63" />
+<img width="274" height="616" alt="Screenshot 2026-12-15 at 6 27 45 PM" src="https://github.com/user-attachments/assets/745ca85b-f9d8-43ab-8268-c77b2ef22644" />
+<img width="274" height="616" alt="Screenshot 2026-12-15 at 6 26 20 PM" src="https://github.com/user-attachments/assets/f81f6cb0-9feb-4a2d-97b2-fad1386afbc1" />
+<img width="274" height="616" alt="Screenshot 2026-12-15 at 6 26 14 PM" src="https://github.com/user-attachments/assets/cf7ec553-9f63-40c0-bf13-a617e6f90d1c" />
 
 ## Contributors
 
