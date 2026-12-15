@@ -1,6 +1,10 @@
 # HipPop
 
-HipPop is an Android music creation and rhythm-game app. Users can create songs and beatmaps, publish their work, play rhythm games, and connect with friends.
+HipPop is an Android music creation and rhythm-game app. Users can create songs and beatmaps, publish their work, play rhythm games, and connect with friends. HipPop is best experienced with proper knowledge on making music and songs, but can be enjoyed by people with no experience.
+HipPop has 3 main features, one being creating songs. A user can choose to create a new song from scratch, or from a template. When creating from scratch the user is given the option to freely place notes across a grid. The user is able to create multiple instruments each with their own grid. All instruments in a song will be played simultaneously when the song is played. While users create a song they also have the option to use the real time playback to hear what they created without finalizing the project. This allows users to get a taste for what they’ve done before it's finished. The grid based sound design portion of the song creation is only the first part, after completing the audio, the user is able to create a beatmap to go along with it. By placing tap and hold notes in certain places the user is able to create a game to play along with the audio.
+The beatmaps bring us to the next feature, playing rhythm games. Each song has its own personal custom designed beatmap to go along with a be played with the audio. When the user plays the rhythm game they will be challenged to tap the notes along with the beatmap. By playing the game users will receive a score which they can compare with other users and use as a metric to continue to improve their own skills.
+Lastly HipPop also works as a social app containing features that allow users create friendships with one another. By friending another user, users can message each other, as well as create songs, and play the rhythm game alongside each other.
+
 
 ## Table of Contents
 
