@@ -608,9 +608,9 @@ Check the latest moderation decision and the appeal status. An accepted appeal r
 
 - **Nathaniel Rivera**
 - **Adithe Das**
-- **Jonathon**
-- **Daniel**
-- **Oscar**
+- **Jonathon Salvador**
+- **Daniel Hong**
+- **Oscar DeJesus**
   
 ## Repository
 
