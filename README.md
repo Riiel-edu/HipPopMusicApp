@@ -600,25 +600,6 @@ Screenshots can be added here to demonstrate:
 - Moderator Dashboard
 - Account appeals
 
-### Adithe Das — Contributions
-
-- Account registration and username validation
-- Settings, Account and About sections, and logout
-- Comment interface and show/hide improvements
-- Leaderboard contributions
-- Chat interface work
-- Moderator Dashboard
-- Pending and finished report displays
-- Temporary suspensions and permanent bans
-- Account restriction screen
-- Appeal submission and moderator appeal decisions
-- Suspended and banned account counts and names
-- Account, reporter, and reviewing moderator name displays
-- Firestore moderation and appeal security rules
-- Moderation audit history
-- Reporting, username, permission, and accepted-appeal bug fixes
-- Manual testing of moderation workflows
-
 ## Contributors
 
 - **Nathaniel Rivera**
