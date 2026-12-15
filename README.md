@@ -9,7 +9,16 @@
 
 ## Introduction
 
-HipPop is a music application where users and able to make, and listen to users as well as connect with others.
+HipPop is a rhythm-game-style music creation app for Android. Instead of just uploading and streaming tracks, users build their own songs and beatmaps from scratch, placing note hits on a beat grid, then play them back as a rhythm game and get scored on their performance.
+
+HipPop also has a full social media layer built around that creation process:
+
+- Add friends, chat, and get notified of activity
+- Rate and comment on other users' songs, and climb per-song leaderboards
+- Challenge a friend to a Duel — play the same beatmap and compare scores
+- Collaborate with a friend on a song in real time, through an invite
+
+Accounts are split into Kids and Adult groups, each only able to see content and users within their own group. The app is built with Kotlin and Jetpack Compose, backed by Firebase (Auth, Firestore, Storage) for accounts, song data, and real-time features.
 
 ## How to Use
 
